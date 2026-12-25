@@ -1,0 +1,46 @@
+name: OfficeDump release
+
+# Runs when a tag such as tool-v0.1.0 is pushed. Packs the tool, attaches the
+# .nupkg to a GitHub release, and pushes it to NuGet when NUGET_API_KEY is set.
+on:
+  push:
+    tags:
+      - 'tool-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check that the tag matches the project version
+        run: |
+          VERSION="${GITHUB_REF_NAME#tool-v}"
+          PROJECT_VERSION=$(grep -oP '(?<=<Version>)[^<]+' tools/OfficeDump/OfficeDump.csproj)
+          if [ "$VERSION" != "$PROJECT_VERSION" ]; then
+            echo "tag $VERSION does not match project version $PROJECT_VERSION"; exit 1
+          fi
+      - name: Test
+        run: |
+          dotnet test tools/OfficeDump.Tests/OfficeDump.Tests.csproj -c Release
+      - name: Pack
+        run: dotnet pack tools/OfficeDump/OfficeDump.csproj -c Release -o artifacts/nupkg
+      - name: Attach to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --title "OfficeDump ${GITHUB_REF_NAME#tool-v}" --generate-notes || \
+          gh release upload "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --clobber
+      - name: Push to NuGet
+        if: ${{ env.NUGET_API_KEY != '' }}
+        run: dotnet nuget push artifacts/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

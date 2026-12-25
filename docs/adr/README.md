@@ -26,3 +26,4 @@ ADRs capture significant decisions. They explain why, not just what.
 | --- | --- | --- | --- | --- |
 | Operational | [OP-0001](operational/OP-0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-12-25 |
 | Platform | [PLT-0001](platform/PLT-0001-conformance-testing-approach.md) | Conformance testing approach | Accepted | 2026-12-25 |
+| Platform | [PLT-0002](platform/PLT-0002-dotnet-10-and-dotnet-tool-packaging.md) | .NET 10 and .NET tool packaging for OfficeDump | Accepted | 2026-12-25 |

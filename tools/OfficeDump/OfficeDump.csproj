@@ -2,13 +2,27 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+
+    <!-- Packaged as a .NET tool, installed with the dotnet tool install command (global install). -->
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>office-dump</ToolCommandName>
+    <PackageId>OfficeDump</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>office-format-testing contributors</Authors>
+    <Description>Dumps the structure of Word 97-2003 (.doc) binary files as JSON.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="OpenMcdf" Version="3.4.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>
