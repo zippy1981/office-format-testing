@@ -4,7 +4,7 @@ Source: [MS-DOC: Word (.doc) Binary File Format](https://learn.microsoft.com/en-
 
 - Protocol revision read: 12.5 (published 2026-02-17). PDF of 580 pages, read from the official download. Page numbers below are the spec's printed page numbers.
 - Scope: Word 97, 2000, 2002, and Office Word 2003 binary files.
-- Status: first-pass structure map. Per-section summaries are not written yet (see "Next steps").
+- Status: section summaries written for 2.1 to 2.9 (see "Section summaries"). Sprm, Dop, and basic-type entries are not transcribed yet.
 
 ## Document map
 
@@ -55,13 +55,28 @@ Source: [MS-DOC: Word (.doc) Binary File Format](https://learn.microsoft.com/en-
 - Dop and its version variants, for document settings.
 - Encryption header, to know which files cannot be read.
 
+## Section summaries
+
+- [2.1 File structure](sections/2.1-file-structure.md): storages and streams.
+- [2.2 Fundamental concepts](sections/2.2-fundamental-concepts.md): CP, PLC, STTB, Sprm, encryption.
+- [2.3 Document parts](sections/2.3-document-parts.md): main, footnote, header, comment, and textbox CP ranges.
+- [2.4 Document content](sections/2.4-document-content.md): text retrieval (piece table), paragraphs, tables, property resolution.
+- [2.5 FIB](sections/2.5-fib.md): the file information block and its version variants.
+- [2.6 Sprms](sections/2.6-sprms.md): property layout. Individual Sprm definitions not yet transcribed.
+- [2.7 Dop](sections/2.7-document-properties.md): version selection. Field-level transcription not yet done.
+- [2.8 PLCs](sections/2.8-plcs.md): the 35 PLC types, with the ones that matter for conversion checks.
+- [2.9 Basic types](sections/2.9-basic-types.md): index of the 91 structure definitions. Entries not transcribed.
+
+The summaries cover the structure and algorithms. Entries marked "not transcribed" are the next work.
+
 ## Next steps
 
-1. Write a per-section summary for sections 2.1 to 2.9, with spec links, in this directory. Keep the summaries as docs, not copies of the spec text.
-2. Fetch MS-CFB, MS-OFFCRYPTO, and the MS-XLS and MS-PPT specs, and confirm each one before relying on it.
-3. Use section 3 (structure examples) as the first test fixtures.
-4. Use Appendix A (product behavior) to build the version matrix for Word 97 through Word 2003.
-5. Record each spec ambiguity found as an FMT ADR or an open issue.
+1. Transcribe the 2.6 Sprm definitions and 2.7 Dop fields when the dump tool needs them.
+2. Transcribe 2.9 entries as the parser needs each one.
+3. Fetch MS-CFB, MS-OFFCRYPTO, and the MS-XLS and MS-PPT specs, and confirm each one before relying on it.
+4. Use section 3 (structure examples) as the first test fixtures.
+5. Use Appendix A (product behavior) to build the version matrix for Word 97 through Word 2003.
+6. Record each spec ambiguity found as an FMT ADR or an open issue.
 
 ## Source handling
 
