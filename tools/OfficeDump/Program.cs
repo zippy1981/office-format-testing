@@ -13,7 +13,8 @@ namespace OfficeDump
             "usage:\n" +
             "  office-dump [--format json|xml|yaml] <file.doc>   dump a Word binary file\n" +
             "  office-dump import <dump.json|dump.xml|dump.yaml>  read a dump and print it as JSON\n" +
-            "  office-dump mcp [--root <folder>]                  run a STDIO MCP server";
+            "  office-dump mcp [--root <folder>]                  run a STDIO MCP server\n" +
+            "  office-dump schema                                 print the JSON Schema of the dump";
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">See the usage text.</param>
@@ -30,6 +31,12 @@ namespace OfficeDump
             if (args.Length > 0 && args[0] == "mcp")
             {
                 return Mcp(args);
+            }
+
+            if (args.Length == 1 && args[0] == "schema")
+            {
+                Console.WriteLine(SchemaWriter.Write());
+                return 0;
             }
 
             var format = DumpFormat.Json;
