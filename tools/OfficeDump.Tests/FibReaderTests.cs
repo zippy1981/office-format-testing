@@ -15,6 +15,8 @@ namespace OfficeDump.Tests
         private const ushort DefaultNFib = 0xC1;
         private const int CbRgFcLcbBaseOffset = 154;
         private const int CbRgFcLcbOffset = 152;
+        private static readonly string[] ExpectedAuthors = { "Ann", "Bo" };
+        private static readonly string[] PoiAuthors = { "Unknown", "BSanders", " ", "Ryan Lauck" };
 
         /// <summary>A wrong wIdent is rejected.</summary>
         [Fact]
@@ -159,6 +161,94 @@ namespace OfficeDump.Tests
             {
                 File.Delete(path);
             }
+        }
+
+        /// <summary>The author names come from SttbfRMark, which the FIB points at through FibRgFcLcb97.</summary>
+        [Fact]
+        public void ReadsRevisionAuthorsFromSttbfRMark()
+        {
+            var sttbf = BuildSttbf("Ann", "Bo");
+            var word = BuildFibWithRMark(136, fc: 0, lcb: (uint)sttbf.Length);
+
+            var (fib, error) = FibReader.Read(word);
+            FibReader.ReadRevisionAuthors(word, sttbf, fib!);
+
+            Assert.Null(error);
+            Assert.Equal(ExpectedAuthors, fib!.RevisionAuthors);
+        }
+
+        /// <summary>An SttbfRMark that runs past the table stream is reported, not read.</summary>
+        [Fact]
+        public void ReportsSttbfRMarkOutsideTableStream()
+        {
+            var sttbf = BuildSttbf("Ann");
+            var word = BuildFibWithRMark(136, fc: 0, lcb: (uint)sttbf.Length + 100);
+
+            var (fib, _) = FibReader.Read(word);
+            FibReader.ReadRevisionAuthors(word, sttbf, fib!);
+
+            Assert.Null(fib!.RevisionAuthors);
+            Assert.Contains(fib.Notes, n => n.Contains("outside the table stream", StringComparison.Ordinal));
+        }
+
+        /// <summary>The POI sample has four revision authors, which POI's own test expects.</summary>
+        [Fact]
+        public void ReadsPoiRevisionAuthorsFromCorpus()
+        {
+            var sample = FindFromRepoRoot(Path.Combine("corpus", "files", "poi", "MarkAuthorsTable.doc"));
+            if (sample is null)
+            {
+                return;
+            }
+
+            var report = OleDumper.Dump(sample);
+
+            Assert.Null(report.Error);
+            Assert.Equal(PoiAuthors, report.Fib!.RevisionAuthors);
+        }
+
+        // Builds a sttbf (2.9.290) holding the given names.
+        private static byte[] BuildSttbf(params string[] names)
+        {
+            var bytes = new System.Collections.Generic.List<byte>();
+            bytes.AddRange(new byte[] { 0xFF, 0xFF });
+            bytes.AddRange(BitConverter.GetBytes((ushort)names.Length));
+            bytes.AddRange(new byte[] { 0, 0 });
+            foreach (var name in names)
+            {
+                bytes.AddRange(BitConverter.GetBytes((ushort)name.Length));
+                bytes.AddRange(System.Text.Encoding.Unicode.GetBytes(name));
+            }
+
+            return bytes.ToArray();
+        }
+
+        // Builds a FIB with a FibRgFcLcb97 entry for fcSttbfRMark (index 51) set to the given values.
+        private static byte[] BuildFibWithRMark(ushort cbRgFcLcb, uint fc, uint lcb)
+        {
+            var data = BuildFib(cbRgFcLcb: cbRgFcLcb);
+            var entry = CbRgFcLcbBaseOffset + (8 * 51);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(entry), fc);
+            BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(entry + 4), lcb);
+            return data;
+        }
+
+        // Walks up from the test binary to find a file under the repository root.
+        private static string? FindFromRepoRoot(string relative)
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir is not null)
+            {
+                var candidate = Path.Combine(dir.FullName, relative);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+
+                dir = dir.Parent;
+            }
+
+            return null;
         }
 
         // Builds a minimal WordDocument prefix with the fields FibReader reads.

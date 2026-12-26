@@ -28,6 +28,12 @@ namespace OfficeDump
         private const int PlainPrefixWhenEncrypted = 68;
         private const ushort WIdentExpected = 0xA5EC;
         private const ushort ExpectedCsw = 14;
+        private const int FibRgFcLcbBase = 154;
+
+        // Index of the fc/lcb pair for fcSttbfRMark in FibRgFcLcb97 (2.5.9), counted from fcStshfOrig at 0.
+        // Checked against poi/MarkAuthorsTable.doc, whose SttbfRMark holds the four authors POI expects.
+        private const int FcSttbfRMarkIndex = 51;
+        private const ushort SttbfExtend = 0xFFFF;
 
         /// <summary>Reads the FIB from the start of a WordDocument stream.</summary>
         /// <param name="data">The whole WordDocument stream, or its first bytes.</param>
@@ -110,6 +116,88 @@ namespace OfficeDump
             }
 
             return (fib, null);
+        }
+
+        /// <summary>
+        /// Reads the revision author names from SttbfRMark (2.9.290) in the table stream, and records them on the FIB.
+        /// Does nothing when the table is encrypted, or when the FIB has no such entry.
+        /// </summary>
+        /// <param name="wordDocument">The WordDocument stream.</param>
+        /// <param name="tableStream">The table stream named by fWhichTblStm.</param>
+        /// <param name="fib">The FIB that was read from the WordDocument stream.</param>
+        public static void ReadRevisionAuthors(byte[] wordDocument, byte[] tableStream, FibInfo fib)
+        {
+            ArgumentNullException.ThrowIfNull(wordDocument);
+            ArgumentNullException.ThrowIfNull(tableStream);
+            ArgumentNullException.ThrowIfNull(fib);
+
+            // An encrypted table stream is ciphertext, so no names can be read from it.
+            if (fib.FEncrypted || fib.CbRgFcLcb is not int pairs || pairs <= FcSttbfRMarkIndex)
+            {
+                return;
+            }
+
+            var entry = FibRgFcLcbBase + (8 * FcSttbfRMarkIndex);
+            if (wordDocument.Length < entry + 8)
+            {
+                return;
+            }
+
+            var fc = BinaryPrimitives.ReadUInt32LittleEndian(wordDocument.AsSpan(entry));
+            var lcb = BinaryPrimitives.ReadUInt32LittleEndian(wordDocument.AsSpan(entry + 4));
+            if (lcb == 0)
+            {
+                fib.SetRevisionAuthors(new System.Collections.Generic.List<string>());
+                return;
+            }
+
+            if (fc > tableStream.Length || lcb > tableStream.Length - fc)
+            {
+                fib.Notes.Add("SttbfRMark lies outside the table stream; revision authors not read");
+                return;
+            }
+
+            var names = ParseSttbf(tableStream.AsSpan((int)fc, (int)lcb));
+            if (names is null)
+            {
+                fib.Notes.Add("SttbfRMark is malformed; revision authors not read");
+                return;
+            }
+
+            fib.SetRevisionAuthors(names);
+        }
+
+        // Sttbf (2.9.290 / 2.1.x): fExtend (0xFFFF), cData, cbExtra, then cData strings, each a 2-byte count and UTF-16 characters.
+        private static System.Collections.Generic.List<string>? ParseSttbf(ReadOnlySpan<byte> data)
+        {
+            if (data.Length < 6 || BinaryPrimitives.ReadUInt16LittleEndian(data) != SttbfExtend)
+            {
+                return null;
+            }
+
+            var count = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(2));
+            var names = new System.Collections.Generic.List<string>(count);
+            var position = 6;
+            for (var i = 0; i < count; i++)
+            {
+                if (position + 2 > data.Length)
+                {
+                    return null;
+                }
+
+                var chars = BinaryPrimitives.ReadUInt16LittleEndian(data.Slice(position));
+                position += 2;
+                var byteCount = 2 * chars;
+                if (position + byteCount > data.Length)
+                {
+                    return null;
+                }
+
+                names.Add(System.Text.Encoding.Unicode.GetString(data.Slice(position, byteCount)));
+                position += byteCount;
+            }
+
+            return names;
         }
 
         // 2.5.1 layout after FibRgLw97: cbRgFcLcb (2 bytes) at 152, the FibRgFcLcb

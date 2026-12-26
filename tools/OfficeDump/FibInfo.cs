@@ -118,9 +118,24 @@ namespace OfficeDump
         [JsonPropertyName("ccpHdrTxbx")]
         public long? CcpHdrTxbx { get; set; }
 
+        /// <summary>
+        /// Gets the author names of tracked changes and comments, from SttbfRMark (2.9.290), in table order.
+        /// Null when the table was not read (for example, when the file is encrypted).
+        /// </summary>
+        [JsonPropertyName("revisionAuthors")]
+        [JsonInclude]
+        public List<string>? RevisionAuthors { get; private set; }
+
         /// <summary>Gets the warnings about values that do not match the spec.</summary>
         [JsonPropertyName("notes")]
         [JsonInclude]
         public List<string> Notes { get; private set; } = new List<string>();
+
+        /// <summary>Sets the revision author list. Called by the reader after it has parsed SttbfRMark.</summary>
+        /// <param name="authors">The author names, in table order.</param>
+        internal void SetRevisionAuthors(List<string> authors)
+        {
+            this.RevisionAuthors = authors;
+        }
     }
 }

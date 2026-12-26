@@ -38,6 +38,15 @@ namespace OfficeDump
                 var (fib, error) = FibReader.Read(data);
                 report.Fib = fib;
                 report.Error = error;
+
+                // The author table lives in the table stream that fWhichTblStm names (2.5.2).
+                if (fib is not null && fib.FWhichTblStm is { Length: > 0 } tableName && root.ContainsEntry(tableName))
+                {
+                    using var tableStream = root.OpenStream(tableName);
+                    var table = new byte[tableStream.Length];
+                    tableStream.ReadExactly(table, 0, table.Length);
+                    FibReader.ReadRevisionAuthors(data, table, fib);
+                }
             }
             catch (Exception ex) when (ex is FileFormatException or InvalidDataException or IOException or ArgumentException)
             {
