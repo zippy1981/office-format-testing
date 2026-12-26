@@ -123,7 +123,8 @@ namespace OfficeDump
 
             public static Report Read(string text, JsonSerializerOptions options)
             {
-                var document = System.Xml.Linq.XDocument.Parse(text);
+                // Whitespace-only text is data here (an author name can be a single space), so it is kept.
+                var document = System.Xml.Linq.XDocument.Parse(text, System.Xml.Linq.LoadOptions.PreserveWhitespace);
                 var root = document.Root ?? throw new FormatException("empty XML dump");
                 if (root.Name.LocalName != RootName)
                 {

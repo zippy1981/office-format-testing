@@ -75,6 +75,17 @@ namespace OfficeDump.Tests
             Assert.Equal("\u0005SummaryInformation", read.Entries[0].Name);
         }
 
+        /// <summary>A whitespace-only string, such as a single-space author name, survives XML.</summary>
+        [Fact]
+        public void XmlKeepsWhitespaceOnlyStrings()
+        {
+            var original = new Report { File = "x.doc" };
+            original.Fib = new FibInfo { WIdent = "0xA5EC" };
+            original.Fib.SetRevisionAuthors(new System.Collections.Generic.List<string> { "Unknown", " ", "Ryan Lauck" });
+
+            AssertRoundTrip(original, DumpFormat.Xml);
+        }
+
         /// <summary>Malformed input is reported as FormatException, not as a crash.</summary>
         /// <param name="name">The format name: json, xml, or yaml.</param>
         /// <param name="text">The malformed dump text.</param>

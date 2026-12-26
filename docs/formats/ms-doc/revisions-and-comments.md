@@ -18,7 +18,10 @@ Observed (corpus file `poi/MarkAuthorsTable.doc`):
 
 - POI's `TestRevisionMarkAuthorTable` expects four authors in the table: `Unknown`, `BSanders`, a single space, and `Ryan Lauck`. This is the expected value for the author table.
 - LibreOffice to DOCX: 9 `w:ins`, 5 `w:del`. LibreOffice to ODT: 8 insertions, 4 deletions, 12 changed regions.
-- The dump tool does not yet read `SttbfRMark` or the revision sprms, so it cannot confirm these counts itself.
+- The dump reads `SttbfRMark` and reports the author names as `revisionAuthors`. It matches POI's expected list exactly.
+- The revision sprms (0x0800, 0x0801) are not read by the dump tool yet, so the insertion and deletion counts still come from LibreOffice.
+
+Where the author table is: `fcSttbfRMark` is the 52nd fc/lcb pair in `FibRgFcLcb97` (index 51, counted from `fcStshfOrig` at index 0). Its 8-byte entry is at FIB offset 154 + 8 × 51 = 562. This is verified against `poi/MarkAuthorsTable.doc`: the entry gives `fc` 5626 and `lcb` 66, and the Sttbf there has `fExtend` 0xFFFF, `cData` 4, and the four names.
 
 ## 2. Comments
 
@@ -52,7 +55,7 @@ These are the target forms that LibreOffice writes. They are the conversion targ
 ## 4. Open items
 
 - Find a `.doc` with a tracked paragraph-mark deletion and a format change. None of the current corpus files has one.
-- Read `fcSttbfRMark` and `fcPlcfandRef` in the dump tool, and check the author table against the POI oracle above.
+- Read `fcPlcfandRef` in the dump tool, so each comment's author and text range can be listed.
 - Read `PlcfandRef` and `PlcfandTxt` so the dump can list each comment's author and text range.
 - Decide the first-release scope for revisions in the dump tool (see plan Phase 1d).
 
