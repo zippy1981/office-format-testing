@@ -47,6 +47,10 @@ namespace OfficeDump
         [JsonPropertyName("publisherVersion")]
         public string? PublisherVersion { get; set; }
 
+        /// <summary>Gets or sets the text of the main document (CP 0 to ccpText), as stored: paragraph marks are \r, and field codes are kept. Null when not read.</summary>
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
         /// <summary>Gets or sets the file kind: "word", "excel", "powerpoint", "publisher", or null when unknown.</summary>
         [JsonPropertyName("format")]
         public string? Format { get; set; }

@@ -81,6 +81,7 @@ namespace OfficeDump
                     FibReader.ReadRevisionAuthors(data, table, fib);
                     report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
                     report.Comments.AddRange(CommentReader.Read(data, table, fib));
+                    report.Body = ReadBody(data, table, fib);
                 }
             }
             catch (Exception ex) when (ex is FileFormatException or InvalidDataException or IOException or ArgumentException)
@@ -116,6 +117,24 @@ namespace OfficeDump
                     }
                 }
             }
+        }
+
+        // The main document text: characters 0 to ccpText of the piece table. Encrypted text is not read.
+        private static string? ReadBody(byte[] word, byte[] table, FibInfo fib)
+        {
+            if (fib.FEncrypted || fib.CcpText is not long ccpText)
+            {
+                return null;
+            }
+
+            var pieces = PieceTable.Read(table, word);
+            if (pieces is null)
+            {
+                fib.Notes.Add("piece table is missing or malformed; body text not read");
+                return null;
+            }
+
+            return PieceTable.TextBetween(word, pieces, 0, ccpText);
         }
     }
 }
