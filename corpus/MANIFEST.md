@@ -14,7 +14,7 @@ Each file below is a test document for the Word binary format (.doc). For each f
 | Source | Repository | Commit | License |
 | --- | --- | --- | --- |
 | LibreOffice | [LibreOffice/core](https://github.com/LibreOffice/core) | `d3fedb24534ac54b7888427ffced29b9bd330eb1` | MPL-2.0 or LGPL (`COPYING.MPL`, `COPYING.LGPL` in that tree) |
-| Apache POI | [apache/poi](https://github.com/apache/poi) | `94a5c057ba4044174f991a3650099acf92b3c92d` | Apache-2.0 (ASF project; the license file is not in the sparse clone, so confirm before the first release) |
+| Apache POI | [apache/poi](https://github.com/apache/poi) | `94a5c057ba4044174f991a3650099acf92b3c92d` | Apache-2.0 (`legal/LICENSE` at the pinned commit; no separate terms found for `test-data/`, which has no README or LICENSE) |
 
 ## Files
 
@@ -47,4 +47,4 @@ Each file below is a test document for the Word binary format (.doc). For each f
 
 ## Candidates not yet committed
 
-Publisher (`.pub`) files from `poi/test-data/publisher/` at POI commit `94a5c057ba4044174f991a3650099acf92b3c92d`: 24 files, about 2.2 MB in total (for example `Sample.pub`, `Sample2000.pub`, `SampleBrochure.pub`, `LinkAt10.pub`). They are not committed. The POI clone has no LICENSE file at that commit, and the GitHub API returns 404 for LICENSE, LICENSE.txt, and NOTICE there. The license must be confirmed before any of them is committed. The same gap applies to the existing POI files above, which are recorded as Apache-2.0 on the project's word, not from a license file at the commit.
+Publisher (`.pub`) files from `poi/test-data/publisher/` at POI commit `94a5c057ba4044174f991a3650099acf92b3c92d`: 24 files, about 2.2 MB in total (for example `Sample.pub`, `Sample2000.pub`, `SampleBrochure.pub`, `LinkAt10.pub`). They are not committed. The license is `legal/LICENSE` (Apache-2.0) at the pinned commit. The path changed from the root in an earlier version of this note. `test-data/` has no separate license. The files are still not committed, because they have no per-file provenance; the POI repository is the only source we have for them.

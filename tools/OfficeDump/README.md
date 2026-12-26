@@ -39,6 +39,14 @@ office-dump import dump.xml     # reads .json, .xml, .yaml or .yml, prints JSON
 
 The importer reads a dump back into the same model and prints it as JSON, so a dump in one format can be compared with a dump in another. The exit code is 1 when the dump is malformed.
 
+## JSON Schema
+
+```bash
+office-dump schema > dump.schema.json
+```
+
+The schema is generated from the model types with System.Text.Json (PLT-0006), so it matches the dump the tool writes. It uses draft 2020-12. Unknown keys are rejected, and the keys the dump always writes are required. Fields that can be null are optional, because the writer leaves them out. Any JSON Schema validator can check a dump against it.
+
 ## MCP server
 
 ```bash

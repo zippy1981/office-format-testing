@@ -19,6 +19,10 @@ Source: [MS-PPT: PowerPoint (.ppt) Binary File Format](https://learn.microsoft.c
 | 2.5.25 Comment10Container | 174 | A presentation comment |
 | 2.5.26 to 2.5.29 Comment10 atoms | 175 to 177 | Author, text, initials, and display settings |
 
+## Record type numbers (2.13.24)
+
+- RT_Comment10 (container) 0x2EE0; RT_Comment10Atom 0x2EE1; RT_CString 0x0FBA; RT_BinaryTagDataBlob 0x138B; RT_ProgBinaryTag 0x138A.
+
 ## Record header (2.3.1, page 39)
 
 - recVer (4 bits) and recInstance (12 bits) share the first 2 bytes. A recVer of `0xF` marks a container record.
@@ -36,12 +40,16 @@ Source: [MS-PPT: PowerPoint (.ppt) Binary File Format](https://learn.microsoft.c
 - A comment is a Comment10Container (2.5.25) with an author atom (2.5.26), a text atom (2.5.27), an optional initials atom (2.5.28), and a Comment10Atom (2.5.29). The Comment10Atom holds the display settings for the comment, and its date and time (a datetime of 16 bytes).
 - The corpus file `poi/WithComments.ppt` has the comment "This is a test comment" (POI's `TestExtractor.testWithComments`). LibreOffice keeps that text when it writes PPTX.
 
-## Relevance to this project
+## Where the comments are (2.5.24)
 
-- The dump reports PPT files as "not a Word file", which is correct. It does not read the `PowerPoint Document` stream yet.
-- Records are nested, so the reader must handle container records before it can read comments.
+- A PP10SlideBinaryTagExtension is an rh (ProgBinaryTag) atom with a 16-byte tagName, then an rhData (BinaryTagDataBlob, 0x138B). The Comment10 containers are records in the body of that blob, after the other tag records.
+- The reader walks containers (recVer 0xF) and BinaryTagDataBlob bodies, and reads each Comment10 container (0x2EE0): Comment10Atom (0x2EE1, index), CString (0x0FBA) with instance 0 for the author, 1 for the text, 2 for the initials. Text is UTF-16LE with trailing NULs removed.
+
+## Result on the corpus
+
+- `poi/WithComments.ppt`: one comment by Administrator (initials A), index 1, with the text "This is a test comment" (POI's test expects that text). LibreOffice's PPTX output has the same author, initials, index, and text.
 
 ## Open items
 
-- Transcribe the Comment10 records and check the text against `WithComments.ppt`.
-- Decide whether the dump reads only the record tree or also the comments.
+- The reader walks the whole record tree, not the current edit. PowerPoint appends edits, so an old copy of a comment may remain in the stream. Test this on a file that has a comment deleted or edited, before relying on the count.
+- Comment dates (DateTimeStruct, 16 bytes) are not read.

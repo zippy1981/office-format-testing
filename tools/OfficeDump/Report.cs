@@ -33,6 +33,33 @@ namespace OfficeDump
         [JsonInclude]
         public List<Comment> Comments { get; private set; } = new List<Comment>();
 
+        /// <summary>Gets the notes about the file as a whole, such as a workbook record that could not be read.</summary>
+        [JsonPropertyName("notes")]
+        [JsonInclude]
+        public List<string> Notes { get; private set; } = new List<string>();
+
+        /// <summary>Gets the presentation comments of a .ppt file, in stream order.</summary>
+        [JsonPropertyName("slideComments")]
+        [JsonInclude]
+        public List<SlideComment> SlideComments { get; private set; } = new List<SlideComment>();
+
+        /// <summary>Gets or sets the Publisher version ("2000" or "2002") read from the Contents header, or null.</summary>
+        [JsonPropertyName("publisherVersion")]
+        public string? PublisherVersion { get; set; }
+
+        /// <summary>Gets or sets the text of the main document (CP 0 to ccpText), as stored: paragraph marks are \r, and field codes are kept. Null when not read.</summary>
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
+        /// <summary>Gets or sets the file kind: "word", "excel", "powerpoint", "publisher", or null when unknown.</summary>
+        [JsonPropertyName("format")]
+        public string? Format { get; set; }
+
+        /// <summary>Gets the cell comments of an .xls workbook, in stream order.</summary>
+        [JsonPropertyName("cellComments")]
+        [JsonInclude]
+        public List<CellComment> CellComments { get; private set; } = new List<CellComment>();
+
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
         public FibInfo? Fib { get; set; }
