@@ -48,7 +48,8 @@ Status values:
 - Status: observed on the round trip, reproduced on two paths (DOCX and ODT).
 - Found by: `corpus/files/poi/MarkAuthorsTable.doc`, run through `scripts/roundtrip_matrix.py` with LibreOffice 24.2.7.2.
 - Detail: the original has two deletions by " " at CPs 1262-1263 (dated 2010-05-26T09:55) and 1263-1265 (dated 09:54). After either round trip they are one deletion at 1262-1265 with the first date, 09:55. The text is kept ("ile"), but the count drops from 5 deletions to 4, and the 09:54 date is gone.
-- Next: check whether LibreOffice merges any adjacent redlines by one author, or only when the dates are close. Not filed upstream.
+- Tracked in this repository as issue #21. Not filed upstream.
+- Next: check whether LibreOffice merges any adjacent redlines by one author, or only when the dates are close.
 
 ## L7: body text changes on round trip (shapes, page break, space, merge fields)
 
