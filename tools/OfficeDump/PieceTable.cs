@@ -21,6 +21,9 @@ namespace OfficeDump
         private const uint FcCompressedBit = 0x40000000;
         private const uint FcMask = 0x3FFFFFFF;
 
+        /// <summary>The ANSI code page of 8-bit text. Windows-1252 covers the Western documents in the corpus.</summary>
+        private static readonly Encoding Ansi = CreateAnsi();
+
         /// <summary>Reads the piece table, or returns null when Clx is missing or malformed.</summary>
         /// <param name="table">The table stream.</param>
         /// <param name="word">The WordDocument stream.</param>
@@ -167,13 +170,20 @@ namespace OfficeDump
             return pieces;
         }
 
+        private static Encoding CreateAnsi()
+        {
+            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+            return Encoding.GetEncoding(1252);
+        }
+
         private static string TextOf(byte[] word, Piece piece, long cpStart, long cpEnd)
         {
             var byteFrom = piece.ByteStart + ((cpStart - piece.CpStart) * piece.CharSize);
             var count = cpEnd - cpStart;
             if (piece.Compressed)
             {
-                return Encoding.Latin1.GetString(word, (int)byteFrom, (int)count);
+                // 8-bit text is in the document's ANSI code page. Windows-1252 is the one Western documents use.
+                return Ansi.GetString(word, (int)byteFrom, (int)count);
             }
 
             return Encoding.Unicode.GetString(word, (int)byteFrom, (int)(count * 2));

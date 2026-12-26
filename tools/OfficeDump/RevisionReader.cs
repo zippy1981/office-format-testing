@@ -62,7 +62,7 @@ namespace OfficeDump
                 AddRevisionRuns(revisions, run, pieces, wordDocument, fib);
             }
 
-            return MergeAdjacent(revisions);
+            return SplitParagraphMarks(MergeAdjacent(revisions));
         }
 
         // PlcBteChpx (2.8.5): n+1 byte offsets, then n PnFkpChpx of 4 bytes (pn in the low 22 bits).
@@ -224,6 +224,52 @@ namespace OfficeDump
                 });
             }
         }
+
+        // A paragraph mark (CR, 0x0D) is a character of its own. Word marks it with the same sprms as text, and
+        // LibreOffice writes it as a separate w:ins or w:del in DOCX. Each CR in a run becomes its own revision, so the
+        // count matches and the mark can be told apart from the text (ParagraphMark is true for it, null otherwise).
+        private static List<Revision> SplitParagraphMarks(List<Revision> revisions)
+        {
+            const char ParagraphMarkChar = '\r';
+            var split = new List<Revision>();
+            foreach (var r in revisions)
+            {
+                var start = 0;
+                for (var i = 0; i <= r.Text.Length; i++)
+                {
+                    var isMark = i < r.Text.Length && r.Text[i] == ParagraphMarkChar;
+                    if (i < r.Text.Length && !isMark)
+                    {
+                        continue;
+                    }
+
+                    if (i > start)
+                    {
+                        split.Add(Piece(r, start, i, paragraphMark: null));
+                    }
+
+                    if (isMark)
+                    {
+                        split.Add(Piece(r, i, i + 1, paragraphMark: true));
+                    }
+
+                    start = i + 1;
+                }
+            }
+
+            return split;
+        }
+
+        private static Revision Piece(Revision r, int from, int to, bool? paragraphMark) => new Revision
+        {
+            Kind = r.Kind,
+            Author = r.Author,
+            Date = r.Date,
+            CpStart = r.CpStart + from,
+            CpEnd = r.CpStart + to,
+            Text = r.Text.Substring(from, to - from),
+            ParagraphMark = paragraphMark,
+        };
 
         // Joins neighbouring revisions of the same kind, author, and date, so one edit is one revision.
         private static List<Revision> MergeAdjacent(List<Revision> revisions)

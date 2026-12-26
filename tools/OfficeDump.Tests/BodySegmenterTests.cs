@@ -45,7 +45,7 @@ namespace OfficeDump.Tests
             Assert.Equal("hello", only.Text);
         }
 
-        /// <summary>MarkAuthorsTable.doc: 8 insertions, 5 deletions, 3 comment anchors, and the segments give back the plain body.</summary>
+        /// <summary>MarkAuthorsTable.doc: 9 insertions (one a paragraph mark), 5 deletions, 3 comment anchors, and the segments give back the plain body.</summary>
         [Fact]
         public void CorpusSegmentsRebuildThePlainBody()
         {
@@ -59,7 +59,7 @@ namespace OfficeDump.Tests
 
             Assert.Null(report.Body);
             var segments = report.AnnotatedBody!;
-            Assert.Equal(8, segments.Count(s => s.Kind == "insertion"));
+            Assert.Equal(9, segments.Count(s => s.Kind == "insertion"));
             Assert.Equal(5, segments.Count(s => s.Kind == "deletion"));
             Assert.Equal(3, segments.Count(s => s.Kind == "commentAnchor"));
             var plain = OleDumper.Dump(sample);
