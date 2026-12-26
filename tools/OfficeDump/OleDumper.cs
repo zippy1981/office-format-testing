@@ -21,21 +21,32 @@ namespace OfficeDump
 
             var report = new Report { File = Path.GetFileName(path) };
 
-            using var root = RootStorage.OpenRead(path);
-            ListEntries(root, string.Empty, report.Entries);
-
-            if (!root.ContainsEntry("WordDocument"))
+            try
             {
-                report.Error = "no WordDocument stream: not a Word Binary File (MS-DOC 2.1.1)";
-                return report;
+                using var root = RootStorage.OpenRead(path);
+                ListEntries(root, string.Empty, report.Entries);
+
+                if (!root.ContainsEntry("WordDocument"))
+                {
+                    report.Error = "no WordDocument stream: not a Word Binary File (MS-DOC 2.1.1)";
+                    return report;
+                }
+
+                using var wordStream = root.OpenStream("WordDocument");
+                var data = new byte[wordStream.Length];
+                wordStream.ReadExactly(data, 0, data.Length);
+                var (fib, error) = FibReader.Read(data);
+                report.Fib = fib;
+                report.Error = error;
+            }
+            catch (Exception ex) when (ex is FileFormatException or InvalidDataException or IOException or ArgumentException)
+            {
+                // A file that is not a compound file, or is damaged, is reported rather than crashing the tool.
+                report.Entries.Clear();
+                report.Fib = null;
+                report.Error = $"not a readable compound file: {ex.Message}";
             }
 
-            using var wordStream = root.OpenStream("WordDocument");
-            var data = new byte[wordStream.Length];
-            wordStream.ReadExactly(data, 0, data.Length);
-            var (fib, error) = FibReader.Read(data);
-            report.Fib = fib;
-            report.Error = error;
             return report;
         }
 
