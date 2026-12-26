@@ -19,7 +19,8 @@ Observed (corpus file `poi/MarkAuthorsTable.doc`):
 - POI's `TestRevisionMarkAuthorTable` expects four authors in the table: `Unknown`, `BSanders`, a single space, and `Ryan Lauck`. This is the expected value for the author table.
 - LibreOffice to DOCX: 9 `w:ins`, 5 `w:del`. LibreOffice to ODT: 8 insertions, 4 deletions, 12 changed regions.
 - The dump reads `SttbfRMark` and reports the author names as `revisionAuthors`. It matches POI's expected list exactly.
-- The revision sprms (0x0800, 0x0801) are not read by the dump tool yet, so the insertion and deletion counts still come from LibreOffice.
+- Deletions have their own author and date sprms: `sprmCIbstRMarkDel` (0x4863) and `sprmCDttmRMarkDel` (0x6864), per the MS-DOC sprm table. An absent author means index 0, and a date of 1/1/1900 means not recorded.
+- The dump reads these sprms (`revisions` in the JSON). On `MarkAuthorsTable.doc` it finds 5 deletions and 8 insertions. LibreOffice writes 5 `w:del` and 9 `w:ins`. The deletion authors match. The extra `w:ins` is a paragraph-mark insertion with no text; the dump folds it into the neighbouring insertion. Reading paragraph marks is an open item below.
 
 Where the author table is: `fcSttbfRMark` is the 52nd fc/lcb pair in `FibRgFcLcb97` (index 51, counted from `fcStshfOrig` at index 0). Its 8-byte entry is at FIB offset 154 + 8 × 51 = 562. This is verified against `poi/MarkAuthorsTable.doc`: the entry gives `fc` 5626 and `lcb` 66, and the Sttbf there has `fExtend` 0xFFFF, `cData` 4, and the four names.
 
@@ -55,7 +56,7 @@ These are the target forms that LibreOffice writes. They are the conversion targ
 ## 4. Open items
 
 - Find a `.doc` with a tracked paragraph-mark deletion and a format change. None of the current corpus files has one.
-- Read `fcPlcfandRef` in the dump tool, so each comment's author and text range can be listed.
+- Read paragraph-mark insertions and deletions (the `w:ins` with no text that LibreOffice writes on `MarkAuthorsTable.doc`). The paragraph mark's properties live in the paragraph properties, not the character runs, so the revision reader does not see them.
 - Read `PlcfandRef` and `PlcfandTxt` so the dump can list each comment's author and text range.
 - Decide the first-release scope for revisions in the dump tool (see plan Phase 1d).
 

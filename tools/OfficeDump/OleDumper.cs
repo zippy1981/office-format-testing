@@ -46,6 +46,7 @@ namespace OfficeDump
                     var table = new byte[tableStream.Length];
                     tableStream.ReadExactly(table, 0, table.Length);
                     FibReader.ReadRevisionAuthors(data, table, fib);
+                    report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
                 }
             }
             catch (Exception ex) when (ex is FileFormatException or InvalidDataException or IOException or ArgumentException)

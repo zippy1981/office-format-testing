@@ -23,6 +23,11 @@ namespace OfficeDump
         [JsonInclude]
         public List<DumpEntry> Entries { get; private set; } = new List<DumpEntry>();
 
+        /// <summary>Gets the tracked insertions and deletions of the main document, in document order.</summary>
+        [JsonPropertyName("revisions")]
+        [JsonInclude]
+        public List<Revision> Revisions { get; private set; } = new List<Revision>();
+
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
         public FibInfo? Fib { get; set; }
