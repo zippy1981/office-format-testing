@@ -39,6 +39,33 @@ office-dump import dump.xml     # reads .json, .xml, .yaml or .yml, prints JSON
 
 The importer reads a dump back into the same model and prints it as JSON, so a dump in one format can be compared with a dump in another. The exit code is 1 when the dump is malformed.
 
+## MCP server
+
+```bash
+office-dump mcp --root /path/to/corpus
+```
+
+This runs a STDIO Model Context Protocol server. It reads one JSON-RPC message per line on stdin and writes replies on stdout. Logs go to stderr.
+
+Tools (all read-only):
+
+- `dump_file`: the full dump, as JSON.
+- `read_fib`: the FIB fields only.
+- `list_entries`: the OLE storages and streams.
+
+Each tool takes a `path` argument. The path must stay inside `--root`, which defaults to the working directory. An example client configuration:
+
+```json
+{
+  "mcpServers": {
+    "office-dump": {
+      "command": "office-dump",
+      "args": ["mcp", "--root", "/path/to/corpus"]
+    }
+  }
+}
+```
+
 ## Exit codes
 
 - 0: the file was read.

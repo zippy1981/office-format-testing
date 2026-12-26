@@ -12,7 +12,8 @@ namespace OfficeDump
         private const string Usage =
             "usage:\n" +
             "  office-dump [--format json|xml|yaml] <file.doc>   dump a Word binary file\n" +
-            "  office-dump import <dump.json|dump.xml|dump.yaml>  read a dump and print it as JSON";
+            "  office-dump import <dump.json|dump.xml|dump.yaml>  read a dump and print it as JSON\n" +
+            "  office-dump mcp [--root <folder>]                  run a STDIO MCP server";
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">See the usage text.</param>
@@ -24,6 +25,11 @@ namespace OfficeDump
             if (args.Length == 2 && args[0] == "import")
             {
                 return Import(args[1]);
+            }
+
+            if (args.Length > 0 && args[0] == "mcp")
+            {
+                return Mcp(args);
             }
 
             var format = DumpFormat.Json;
@@ -51,6 +57,31 @@ namespace OfficeDump
             var report = OleDumper.Dump(args[index]);
             Console.WriteLine(DumpCodec.Write(report, format));
             return report.Error is null ? 0 : 1;
+        }
+
+        // Runs the STDIO MCP server. Logs go to stderr, because stdout carries the protocol.
+        private static int Mcp(string[] args)
+        {
+            var root = Environment.CurrentDirectory;
+            if (args.Length == 3 && args[1] == "--root")
+            {
+                root = args[2];
+            }
+            else if (args.Length != 1)
+            {
+                Console.Error.WriteLine("usage: office-dump mcp [--root <folder>]");
+                return 2;
+            }
+
+            if (!System.IO.Directory.Exists(root))
+            {
+                Console.Error.WriteLine($"root folder does not exist: {root}");
+                return 2;
+            }
+
+            Console.Error.WriteLine($"office-dump MCP server on STDIO, root {System.IO.Path.GetFullPath(root)}");
+            new McpServer(root).Run(Console.In, Console.Out);
+            return 0;
         }
 
         // Reads a dump file, in the format its extension names, and prints it as JSON.
