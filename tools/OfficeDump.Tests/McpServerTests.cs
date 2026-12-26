@@ -134,6 +134,41 @@ namespace OfficeDump.Tests
             Assert.True((bool?)reply["result"]!["isError"]);
         }
 
+        /// <summary>A symbolic link inside the root that points outside it is refused.</summary>
+        [Fact]
+        public void RefusesSymbolicLinkLeavingRoot()
+        {
+            var outside = Path.Combine(Path.GetTempPath(), $"officedump-outside-{Guid.NewGuid():N}.doc");
+            File.WriteAllBytes(outside, new byte[] { 0xFF, 0x20, 1, 2, 3, 4, 5, 6 });
+            try
+            {
+                File.CreateSymbolicLink(Path.Combine(this.root, "link.doc"), outside);
+
+                var reply = this.CallTool("dump_file", "link.doc");
+
+                Assert.True((bool?)reply["result"]!["isError"]);
+                var text = (string?)reply["result"]!["content"]![0]!["text"];
+                Assert.Contains("through a link", text, StringComparison.Ordinal);
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
+        }
+
+        /// <summary>A symbolic link that stays inside the root is followed.</summary>
+        [Fact]
+        public void FollowsSymbolicLinkInsideRoot()
+        {
+            this.WriteWordDocument("real.doc", 7);
+            File.CreateSymbolicLink(Path.Combine(this.root, "alias.doc"), Path.Combine(this.root, "real.doc"));
+
+            var reply = this.CallTool("read_fib", "alias.doc");
+
+            var text = (string?)reply["result"]!["content"]![0]!["text"];
+            Assert.Equal(7, (int?)JsonNode.Parse(text!)!["ccpText"]);
+        }
+
         /// <summary>An unknown method gets the standard method-not-found error.</summary>
         [Fact]
         public void UnknownMethodIsMethodNotFound()

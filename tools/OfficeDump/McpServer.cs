@@ -231,19 +231,52 @@ namespace OfficeDump
         }
 
         // Paths are compared in full, so ".." cannot climb out of the root.
+        // Paths are checked lexically first, so ".." cannot climb out of the root. Then each segment is
+        // followed through any symbolic link, and every link target must also stay inside the root.
         private string ResolveInsideRoot(string path)
         {
             var full = Path.GetFullPath(Path.Combine(this.root, path));
-            var rootWithSeparator = this.root.EndsWith(Path.DirectorySeparatorChar)
-                ? this.root
-                : this.root + Path.DirectorySeparatorChar;
-
-            if (!full.StartsWith(rootWithSeparator, StringComparison.Ordinal))
+            if (!this.IsInsideRoot(full))
             {
                 throw new ArgumentException($"path is outside the server root: {path}");
             }
 
-            return full;
+            var current = this.root;
+            foreach (var segment in Path.GetRelativePath(this.root, full).Split(Path.DirectorySeparatorChar))
+            {
+                var candidate = Path.Combine(current, segment);
+                var link = new FileInfo(candidate);
+                if (link.LinkTarget is not null)
+                {
+                    var target = link.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? candidate;
+                    if (!this.IsInsideRoot(target))
+                    {
+                        throw new ArgumentException($"path leads outside the server root through a link: {path}");
+                    }
+
+                    current = target;
+                }
+                else
+                {
+                    current = candidate;
+                }
+            }
+
+            if (!this.IsInsideRoot(current))
+            {
+                throw new ArgumentException($"path is outside the server root: {path}");
+            }
+
+            return current;
+        }
+
+        private bool IsInsideRoot(string fullPath)
+        {
+            var rootWithSeparator = this.root.EndsWith(Path.DirectorySeparatorChar)
+                ? this.root
+                : this.root + Path.DirectorySeparatorChar;
+            return fullPath.Equals(this.root, StringComparison.Ordinal)
+                || fullPath.StartsWith(rootWithSeparator, StringComparison.Ordinal);
         }
     }
 }
