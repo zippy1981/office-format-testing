@@ -11,7 +11,9 @@ namespace OfficeDump
     using System.Text.Json.Serialization;
     using System.Xml;
     using YamlDotNet.Core;
+    using YamlDotNet.Core.Events;
     using YamlDotNet.Serialization;
+    using YamlDotNet.Serialization.EventEmitters;
     using YamlDotNet.Serialization.NamingConventions;
 
     /// <summary>Writes a <see cref="Report"/> as JSON, XML, or YAML, and reads any of them back.</summary>
@@ -102,11 +104,32 @@ namespace OfficeDump
             public static readonly ISerializer Serializer = new SerializerBuilder()
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .ConfigureDefaultValuesHandling(DefaultValuesHandling.OmitNull)
+                .WithEventEmitter(next => new DoubleQuoteCarriageReturns(next))
                 .Build();
 
             public static readonly IDeserializer Deserializer = new DeserializerBuilder()
                 .WithNamingConvention(CamelCaseNamingConvention.Instance)
                 .Build();
+
+            // A block scalar folds a carriage return into a line break, and the reader then cannot tell them apart.
+            // Strings that contain a carriage return are written double-quoted, where the escape \r is kept.
+            private sealed class DoubleQuoteCarriageReturns : ChainedEventEmitter
+            {
+                public DoubleQuoteCarriageReturns(IEventEmitter next)
+                    : base(next)
+                {
+                }
+
+                public override void Emit(ScalarEventInfo eventInfo, IEmitter emitter)
+                {
+                    if (eventInfo.Source.Value is string text && Array.IndexOf(text.ToCharArray(), '\r') >= 0)
+                    {
+                        eventInfo.Style = ScalarStyle.DoubleQuoted;
+                    }
+
+                    base.Emit(eventInfo, emitter);
+                }
+            }
         }
 
         /// <summary>XML form of the dump. Each element records its JSON type in a "type" attribute.</summary>
@@ -202,7 +225,8 @@ namespace OfficeDump
             {
                 foreach (var c in text)
                 {
-                    if (c < 0x20 && c != '\t' && c != '\n' && c != '\r')
+                    // XML parsers turn a carriage return into a line feed, so it is encoded too.
+                    if (c < 0x20 && c != '\t' && c != '\n')
                     {
                         return true;
                     }
