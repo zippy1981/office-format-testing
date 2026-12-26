@@ -11,7 +11,8 @@ namespace OfficeDump
     {
         private const string Usage =
             "usage:\n" +
-            "  office-dump [--format json|xml|yaml] <file.doc>   dump a Word binary file\n" +
+            "  office-dump [--format json|xml|yaml] [--body plain|annotated] <file>\n" +
+            "                                                     dump a Word, Excel, PowerPoint, or Publisher file\n" +
             "  office-dump import <dump.json|dump.xml|dump.yaml>  read a dump and print it as JSON\n" +
             "  office-dump mcp [--root <folder>]                  run a STDIO MCP server\n" +
             "  office-dump schema                                 print the JSON Schema of the dump";
@@ -40,28 +41,38 @@ namespace OfficeDump
             }
 
             var format = DumpFormat.Json;
-            var index = 0;
-            if (args.Length == 3 && args[0] == "--format")
+            var mode = BodyMode.Plain;
+            string? file = null;
+            for (var i = 0; i < args.Length; i++)
             {
-                var parsed = ParseFormat(args[1]);
-                if (parsed is null)
+                if (args[i] == "--format" && i + 1 < args.Length && ParseFormat(args[i + 1]) is DumpFormat parsedFormat)
                 {
-                    Console.Error.WriteLine($"unknown format '{args[1]}'");
+                    format = parsedFormat;
+                    i++;
+                }
+                else if (args[i] == "--body" && i + 1 < args.Length && ParseBody(args[i + 1]) is BodyMode parsedMode)
+                {
+                    mode = parsedMode;
+                    i++;
+                }
+                else if (args[i].StartsWith("--", StringComparison.Ordinal) || file is not null)
+                {
                     Console.Error.WriteLine(Usage);
                     return 2;
                 }
-
-                format = parsed.Value;
-                index = 2;
+                else
+                {
+                    file = args[i];
+                }
             }
 
-            if (args.Length - index != 1)
+            if (file is null)
             {
                 Console.Error.WriteLine(Usage);
                 return 2;
             }
 
-            var report = OleDumper.Dump(args[index]);
+            var report = OleDumper.Dump(file, mode);
             Console.WriteLine(DumpCodec.Write(report, format));
             return report.Error is null ? 0 : 1;
         }
@@ -118,6 +129,13 @@ namespace OfficeDump
                 return 1;
             }
         }
+
+        private static BodyMode? ParseBody(string name) => name switch
+        {
+            "plain" => BodyMode.Plain,
+            "annotated" => BodyMode.Annotated,
+            _ => null,
+        };
 
         private static DumpFormat? ParseFormat(string name) => name switch
         {

@@ -11,6 +11,8 @@ namespace OfficeDump.Tests
     /// <summary>Tests for the JSON Schema generated from the dump model (PLT-0006).</summary>
     public sealed class SchemaWriterTests
     {
+        private static readonly string[] BodyForms = { "body", "annotatedBody" };
+
         /// <summary>The schema is a JSON object that names every top-level key of the dump.</summary>
         [Fact]
         public void SchemaDescribesEveryTopLevelKey()
@@ -34,6 +36,17 @@ namespace OfficeDump.Tests
             var required = schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
             Assert.Contains("revisions", required);
             Assert.Contains("file", required);
+        }
+
+        /// <summary>The body is plain or annotated, never both: the schema forbids a dump that has both keys.</summary>
+        [Fact]
+        public void SchemaAllowsOnlyOneBodyForm()
+        {
+            var schema = JsonNode.Parse(SchemaWriter.Write())!.AsObject();
+            var forbidden = schema["not"]!["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+
+            Assert.Equal(BodyForms, forbidden);
+            Assert.Contains("annotatedBody", schema["properties"]!.AsObject().Select(p => p.Key));
         }
 
         /// <summary>A revision's character positions are integers in the schema, as in the model.</summary>

@@ -31,3 +31,4 @@ ADRs capture significant decisions. They explain why, not just what.
 | Platform | [PLT-0004](platform/PLT-0004-dump-output-formats.md) | Dump output formats and the importer | Accepted | 2026-12-25 |
 | Platform | [PLT-0005](platform/PLT-0005-stdio-mcp-server-without-sdk.md) | STDIO MCP server without an SDK | Accepted | 2026-12-25 |
 | Platform | [PLT-0006](platform/PLT-0006-json-schema-from-the-model.md) | JSON Schema generated from the dump model | Accepted | 2026-12-25 |
+| Platform | [PLT-0007](platform/PLT-0007-annotated-body-mode.md) | Annotated body mode for revisions and comments | Accepted | 2026-12-25 |

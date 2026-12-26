@@ -47,6 +47,11 @@ namespace OfficeDump
         [JsonPropertyName("publisherVersion")]
         public string? PublisherVersion { get; set; }
 
+        /// <summary>Gets or sets the main document body as segments, when the annotated body mode is asked for. Mutually exclusive with <see cref="Body"/>.</summary>
+        [JsonPropertyName("annotatedBody")]
+        [JsonInclude]
+        public List<BodySegment>? AnnotatedBody { get; set; }
+
         /// <summary>Gets or sets the text of the main document (CP 0 to ccpText), as stored: paragraph marks are \r, and field codes are kept. Null when not read.</summary>
         [JsonPropertyName("body")]
         public string? Body { get; set; }
