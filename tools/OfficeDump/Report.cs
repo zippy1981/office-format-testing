@@ -28,6 +28,11 @@ namespace OfficeDump
         [JsonInclude]
         public List<Revision> Revisions { get; private set; } = new List<Revision>();
 
+        /// <summary>Gets the comments of the main document, in document order.</summary>
+        [JsonPropertyName("comments")]
+        [JsonInclude]
+        public List<Comment> Comments { get; private set; } = new List<Comment>();
+
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
         public FibInfo? Fib { get; set; }

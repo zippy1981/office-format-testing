@@ -86,6 +86,33 @@ namespace OfficeDump.Tests
             AssertRoundTrip(original, DumpFormat.Xml);
         }
 
+        /// <summary>
+        /// A carriage return in text (a paragraph mark in a revision or comment) must come back as a carriage return.
+        /// XML parsers and YAML block scalars both turn it into a line feed unless the writer escapes it.
+        /// </summary>
+        /// <param name="name">The format name: json, xml, or yaml.</param>
+        [Theory]
+        [InlineData("json")]
+        [InlineData("xml")]
+        [InlineData("yaml")]
+        public void RoundTripsCarriageReturnInRevisionText(string name)
+        {
+            var format = Parse(name);
+            var original = new Report { File = "x.doc" };
+            original.Revisions.Add(new Revision
+            {
+                Kind = "insertion",
+                Author = " ",
+                CpStart = 1653,
+                CpEnd = 1695,
+                Text = "\rAdding something else for tracked changes",
+            });
+
+            var read = DumpCodec.Read(DumpCodec.Write(original, format), format);
+
+            Assert.Equal("\rAdding something else for tracked changes", read.Revisions[0].Text);
+        }
+
         /// <summary>Malformed input is reported as FormatException, not as a crash.</summary>
         /// <param name="name">The format name: json, xml, or yaml.</param>
         /// <param name="text">The malformed dump text.</param>

@@ -44,6 +44,14 @@ Observed:
 | `poi/FloatingPictures.doc` | 21 | 1 comment |
 | `poi/MarkAuthorsTable.doc` | 60 | 3 comment references |
 
+The dump reads these comments (`comments` in the JSON): anchor CP, author, initials, and text. On the three LibreOffice files and `MarkAuthorsTable.doc`, the authors and texts match LibreOffice's `comments.xml` exactly. `FloatingPictures.doc` is not compared yet.
+
+Layout used (checked against the spec text; field pairs counted from `fcStshfOrig`):
+
+- `PlcfandRef` (pair 4): n+1 CPs, then n `ATRDPre10` of 30 bytes each. The initials are an `LPXCharBuffer9`, then `ibst` (author index), then `bitsNotUsed`, `grfNotused`, and `lTagBkmk`.
+- `PlcfandTxt` (pair 5): n+2 CPs. Range i runs from CP i to CP i+1, relative to the comment subdocument, which begins at `ccpText + ccpFtn + ccpHdd`.
+- `GrpXstAtnOwners` (pair 36): XSTs back to back, each a 2-byte count and UTF-16 characters. `ibst` indexes this list.
+
 Files with `ccpAtn` of zero (`continuous-sections`, `gutter-left`, `mailmerge`, `shapes-line-ellipse`, `tdf104239_numbering`) produced no comment markers in LibreOffice's DOCX output. The FIB count and the converted output agree on all of these.
 
 ## 3. What the converted formats look like
