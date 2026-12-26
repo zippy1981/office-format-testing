@@ -26,11 +26,44 @@ namespace OfficeDump
                 using var root = RootStorage.OpenRead(path);
                 ListEntries(root, string.Empty, report.Entries);
 
+                if (!root.ContainsEntry("WordDocument") && root.ContainsEntry("Workbook"))
+                {
+                    // An Excel 97-2003 workbook (MS-XLS 2.1.7.20). The Workbook stream holds the records.
+                    report.Format = "excel";
+                    using var workbookStream = root.OpenStream("Workbook");
+                    var workbook = new byte[workbookStream.Length];
+                    workbookStream.ReadExactly(workbook, 0, workbook.Length);
+                    report.CellComments.AddRange(WorkbookReader.ReadComments(workbook, report.Notes));
+                    return report;
+                }
+
+                if (!root.ContainsEntry("WordDocument") && !root.ContainsEntry("Workbook") && !root.ContainsEntry("PowerPoint Document") && PublisherReader.IsPublisher(root))
+                {
+                    // A Publisher file (.pub). Its content is not parsed: no public format specification exists.
+                    report.Format = "publisher";
+                    report.PublisherVersion = PublisherReader.ReadVersion(root);
+                    report.Notes.Add("Publisher content is not parsed: Microsoft publishes no Publisher format specification (docs/formats/ms-pub/README.md)");
+                    return report;
+                }
+
+                if (!root.ContainsEntry("WordDocument") && root.ContainsEntry("PowerPoint Document"))
+                {
+                    // A PowerPoint 97-2003 presentation (MS-PPT 2.1.2). Comments are read from the record tree.
+                    report.Format = "powerpoint";
+                    using var pptStream = root.OpenStream("PowerPoint Document");
+                    var document = new byte[pptStream.Length];
+                    pptStream.ReadExactly(document, 0, document.Length);
+                    report.SlideComments.AddRange(PptReader.ReadComments(document, report.Notes));
+                    return report;
+                }
+
                 if (!root.ContainsEntry("WordDocument"))
                 {
                     report.Error = "no WordDocument stream: not a Word Binary File (MS-DOC 2.1.1)";
                     return report;
                 }
+
+                report.Format = "word";
 
                 using var wordStream = root.OpenStream("WordDocument");
                 var data = new byte[wordStream.Length];

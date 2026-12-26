@@ -36,3 +36,10 @@ Status values:
 - Status: observed.
 - Found by: the same file as L2.
 - Detail: a paragraph-mark insertion appears as a `w:ins` with no text. Counting `w:ins` elements therefore counts paragraph marks as separate revisions, while counting runs does not. Any test that compares counts across formats must say which unit it counts.
+
+## L5: XLS comment authors are dropped on import
+
+- Status: observed, reproduced on two files.
+- Found by: `corpus/files/poi/comments.xls` and `corpus/files/poi/SimpleWithComments.xls`, converted with LibreOffice 24.2.7.2 to XLSX and to ODS.
+- Detail: the Note records name the authors ("Sven Nissel" for `comments.xls`, "Yegor Kozlov" for `SimpleWithComments.xls`, which POI's `TestExcelExtractor` also expects). LibreOffice writes "Unknown Author" for every comment in both outputs (`xl/comments1.xml` and the `dc:creator` in `content.xml`). The comment text is kept. For `SimpleWithComments.xls` the author also appears as a prefix in the text.
+- Next: check whether LibreOffice reads `NoteSh.stAuthor` at all, using a file with no text prefix.

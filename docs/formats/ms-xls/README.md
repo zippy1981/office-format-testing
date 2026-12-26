@@ -30,7 +30,14 @@ Source: [MS-XLS: Excel Binary File Format (.xls) Structure](https://learn.micros
 - The stream name is exactly `Workbook`, and a file has exactly one.
 - It holds the globals substream, then the sheet substreams.
 
-## Comments (2.4.179 Note, page 348)
+## Comments (2.4.179 Note, page 348; 2.5.186 NoteSh)
+
+Layout used by the reader, checked against the spec and the sample files:
+
+- NoteSh: row (2), col (2), grbit (2), idObj (2), stAuthor (XLUnicodeString at offset 8).
+- Obj: the first subrecord is ftCmo. Its id is at offset 6 of the Obj body (2.5.143). Note.idObj names it.
+- TxO: cchText at offset 10 (cbRuns at 12). The text is in the Continue records that follow; each starts with a flags byte, bit 0 set when the characters are 16-bit.
+- XLUnicodeString (2.5.294): cch (2 bytes), flags (1 byte; bit 0 is fHighByte), then the characters.
 
 - A Note record specifies a comment associated with a cell. In the Workbook stream its body is a NoteSh structure, and it must sit in a worksheet, dialog sheet, or macro sheet substream.
 - In the revision log the body is a NoteRR structure, which records a revision to a comment.
@@ -47,10 +54,10 @@ Source: [MS-XLS: Excel Binary File Format (.xls) Structure](https://learn.micros
 
 ## Relevance to this project
 
-- The corpus files (`poi/comments.xls`, `poi/SimpleWithComments.xls`) contain Note records. Their comment text is the oracle.
-- The dump does not read any XLS records yet. The report says "not a Word file" for these files, which is correct.
+- The dump reads Note, Obj, TxO, and Continue records from the Workbook stream (`cellComments` in the report). The cell, author, and text match POI's expected values and LibreOffice's output on `comments.xls` and `SimpleWithComments.xls`. LibreOffice drops the author; see `docs/libreoffice/issues.md` (L5).
+- Sheet names come from BoundSheet8, matched to the BOF offset (lbPlyPos).
 
 ## Open items
 
-- Transcribe the Note and TXO records, then check `SimpleWithComments.xls` against POI's expected cell text.
-- Find an XLS sample with a shared-workbook revision log before writing the RRD reader.
+- Encrypted workbooks (FilePass) are reported and not read.
+- Shared-workbook revision logs (RRD records) are not read. Find a sample first.
