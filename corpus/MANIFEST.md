@@ -44,3 +44,7 @@ Each file below is a test document for the Word binary format (.doc). For each f
 - The revision sprms are read by the dump tool (`revisions` in the report). On `poi/MarkAuthorsTable.doc` it finds 5 deletions and 8 insertions, against LibreOffice's 5 `w:del` and 9 `w:ins`. The ninth insertion is a paragraph-mark insertion, which the dump does not separate yet.
 - The `.xls` and `.ppt` files are only checked as containers and by LibreOffice output. The dump does not parse their streams yet (no MS-XLS or MS-PPT reader; the spec summaries are in `docs/formats/ms-xls/` and `docs/formats/ms-ppt/`).
 - LibreOffice sample sets for `sc/qa` and `sd/qa` are not in the corpus yet.
+
+## Candidates not yet committed
+
+Publisher (`.pub`) files from `poi/test-data/publisher/` at POI commit `94a5c057ba4044174f991a3650099acf92b3c92d`: 24 files, about 2.2 MB in total (for example `Sample.pub`, `Sample2000.pub`, `SampleBrochure.pub`, `LinkAt10.pub`). They are not committed. The POI clone has no LICENSE file at that commit, and the GitHub API returns 404 for LICENSE, LICENSE.txt, and NOTICE there. The license must be confirmed before any of them is committed. The same gap applies to the existing POI files above, which are recorded as Apache-2.0 on the project's word, not from a license file at the commit.
