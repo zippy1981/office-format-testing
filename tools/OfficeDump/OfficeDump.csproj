@@ -12,7 +12,7 @@
     <PackageId>OfficeDump</PackageId>
     <Version>0.1.0</Version>
     <Authors>office-format-testing contributors</Authors>
-    <Description>Dumps the structure of Word 97-2003 (.doc) binary files as JSON.</Description>
+    <Description>Dumps the structure of Office 97-2003 binary files (Word .doc, Excel .xls, PowerPoint .ppt, Publisher .pub) as JSON, XML or YAML, with an importer, a JSON Schema, and an MCP server.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
