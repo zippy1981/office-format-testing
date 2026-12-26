@@ -1,0 +1,7 @@
+# Generated test output and scratch data
+artifacts/
+corpus/downloads/
+dumps/
+**/bin/
+**/obj/
+.claude/settings.local.json
