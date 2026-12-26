@@ -61,3 +61,10 @@ Status values:
 ## Corrected: 8-bit text was read as Latin-1 (our bug, not LibreOffice)
 
 - The matrix showed `FloatingPictures.doc` with U+0092 where LibreOffice has U+2019. Word stores 8-bit text in the ANSI code page, so the dump was decoding it wrongly. `tools/OfficeDump/PieceTable.cs` now uses Windows-1252 (commit on the `phase-2l-roundtrip-matrix` layer). This is right for Western documents. A document in another ANSI code page would still be decoded wrongly, because the reader does not yet read the document's code page.
+
+## L8: PowerPoint comment text loses carriage returns on round trip
+
+- Status: observed on the round trip, both paths (PPTX and ODP).
+- Found by: `corpus/files/poi/WithComments.ppt`, through `scripts/roundtrip_matrix.py`.
+- Detail: the comment text is "This is a test comment\r\n\r\nIt is on the first, only slide". After either round trip it is the same text with "\n" in place of "\r\n". The author ("Administrator") and the count are kept.
+- Next: check whether this is LibreOffice normalising line breaks on import or on export.

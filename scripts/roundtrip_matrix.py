@@ -78,6 +78,62 @@ def comment_key(report: dict) -> list:
     return sorted((c.get("author") or "", c.get("text") or "") for c in report.get("comments") or [])
 
 
+# Binary Excel and PowerPoint files: each goes through one OOXML and one ODF format and back.
+# Comments are the only content compared here: cell comments for .xls, slide comments for .ppt.
+BINARY_PATHS = {
+    ".xls": (("A", "xlsx", "xls:MS Excel 97"), ("B", "ods", "xls:MS Excel 97")),
+    ".ppt": (("A", "pptx", "ppt:MS PowerPoint 97"), ("B", "odp", "ppt:MS PowerPoint 97")),
+}
+
+
+def comment_list(report: dict) -> list:
+    items = report.get("cellComments") or report.get("slideComments") or []
+    return sorted((c.get("author") or "", c.get("text") or "") for c in items)
+
+
+def run_binary(rows_out: list) -> None:
+    for src in sorted(p for p in CORPUS.rglob("*") if p.suffix.lower() in BINARY_PATHS):
+        name = f"{src.parent.name}__{src.stem}"
+        work = OUT / name
+        work.mkdir(parents=True, exist_ok=True)
+        row = {"file": str(src.relative_to(ROOT)), "orig_status": ""}
+        orig_copy = work / ("orig" + src.suffix.lower())
+        shutil.copy(src, orig_copy)
+        orig = dump(orig_copy)
+        if orig is None or orig.get("error"):
+            row["orig_status"] = "unreadable"
+            row["orig_error"] = (orig or {}).get("error", "no output")
+            rows_out.append(row)
+            print(name, "unreadable", flush=True)
+            continue
+        row["orig_status"] = "ok"
+        o_comments = comment_list(orig)
+        row["orig_comments"] = len(o_comments)
+        for label, mid_fmt, final_fmt in BINARY_PATHS[src.suffix.lower()]:
+            mid = soffice(orig_copy, mid_fmt, work / f"{label}-{mid_fmt}")
+            if mid is None:
+                row[f"{label}_status"] = "soffice-failed"
+                continue
+            final = soffice(mid, final_fmt, work / f"{label}-final")
+            if final is None:
+                row[f"{label}_status"] = "back-to-binary-failed"
+                continue
+            report = dump(final)
+            if report is None or report.get("error"):
+                row[f"{label}_status"] = "dump-failed"
+                continue
+            (work / f"{label}-final.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+            f_comments = comment_list(report)
+            row.update({
+                f"{label}_status": "ok",
+                f"{label}_comments": len(f_comments),
+                f"{label}_comments_equal": f_comments == o_comments,
+                f"{label}_authors_equal": sorted(a for a, _ in f_comments) == sorted(a for a, _ in o_comments),
+            })
+        rows_out.append(row)
+        print(name, row.get("A_status"), row.get("B_status"), flush=True)
+
+
 def main() -> int:
     if not DUMP.exists():
         print(f"missing {DUMP}; build tools/OfficeDump first", file=sys.stderr)
@@ -156,6 +212,18 @@ def main() -> int:
         for r in rows:
             w.writerow(r)
     print(f"wrote {OUT / 'matrix.tsv'} ({len(rows)} files)")
+
+    binary_rows: list = []
+    run_binary(binary_rows)
+    bfields = ["file", "orig_status", "orig_error", "orig_comments",
+               "A_status", "A_comments", "A_comments_equal", "A_authors_equal",
+               "B_status", "B_comments", "B_comments_equal", "B_authors_equal"]
+    with (OUT / "matrix-binary.tsv").open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=bfields, delimiter="\t", extrasaction="ignore")
+        w.writeheader()
+        for r in binary_rows:
+            w.writerow(r)
+    print(f"wrote {OUT / 'matrix-binary.tsv'} ({len(binary_rows)} files)")
     return 0
 
 

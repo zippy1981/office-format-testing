@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-26
 **Tool:** `scripts/roundtrip_matrix.py`, run in the dev container with LibreOffice 24.2.7.2 (headless) and OfficeDump from this branch.
-**Output:** `artifacts/roundtrip/` (gitignored): `matrix.tsv`, each original and final dump (`orig.json`, `A-final.json`, `B-final.json`), and each intermediate file.
+**Output:** `artifacts/roundtrip/` (gitignored): `matrix.tsv` (Word), `matrix-binary.tsv` (Excel and PowerPoint), each original and final dump, and each intermediate file.
 
 ## What is run
 
@@ -40,12 +40,25 @@ All comments match on every file where the original has comments, both paths.
 
 - L2 (DOCX has 9 insertion marks, ODT and the dump show 8): still open. Seen again here on `MarkAuthorsTable.doc`.
 - L6 (new): two adjacent deletions by one author merge into one, and the second date is lost. This is the only revision-count change on `MarkAuthorsTable.doc` apart from L2.
+- L8 (new): PowerPoint comment text loses carriage returns. See the Excel and PowerPoint section.
 - L7 (new): body text changes on the round trip for five files. Only the page break and the merge field text look like content loss. Not yet reduced to small files.
 - Reader fix found by this matrix: 8-bit text was decoded as Latin-1, not Windows-1252. Fixed in `PieceTable.cs`, with a test (`BodyTextTests.EightBitTextIsWindows1252`).
 
+## Excel and PowerPoint
+
+Each binary file goes through one OOXML format and one ODF format and back: `.xls` through XLSX and ODS, and `.ppt` through PPTX and ODP. The script compares comments only (cell comments for `.xls`, slide comments for `.ppt`): the count, the text, and the author.
+
+| File | Original | Path A (XLSX / PPTX) | Path B (ODS / ODP) |
+| --- | --- | --- | --- |
+| poi/comments.xls | 3 cell comments, author "Sven Nissel" | 3 comments, author "Unknown Author" (L5) | 3 comments, author "Unknown Author" (L5) |
+| poi/SimpleWithComments.xls | 3 cell comments, author "Yegor Kozlov" | 3 comments, author "Unknown Author" (L5), text kept | same as A |
+| poi/WithComments.ppt | 1 slide comment, author "Administrator" | 1 comment, author kept, CR/LF changed (L8) | same as A |
+
+- L5 (XLS author dropped) is confirmed on both paths.
+- L8 (new): PowerPoint comment text loses carriage returns.
+
 ## Not covered yet
 
-- `.xls` and `.ppt` round trips. The plan puts them in the XLS and PPT corpus work, and no matrix has been run for them.
 - Encrypted files. They need a password, which the corpus does not supply, so they are not converted.
 - Any comparison that uses the XML or YAML forms of the intermediate files.
 - Pandoc (Phase 3).
