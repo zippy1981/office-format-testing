@@ -18,11 +18,10 @@ Status values:
 
 ## L2: revision counts differ between DOCX and ODT output
 
-- Status: observed, not reproduced on a second file.
+- Status: resolved in the dump. Its paragraph-mark count now matches DOCX. The ODT figure below is not re-checked.
 - Found by: `corpus/files/poi/MarkAuthorsTable.doc`, converted to DOCX and ODT with the same LibreOffice build.
-- Detail: DOCX has 9 `w:ins` and 5 `w:del`. ODT has 8 insertions and 4 deletions. The source has one more paragraph-mark insertion than the text runs show.
-- Open question: is the ninth insertion a paragraph-mark change that ODT folds into a neighbour, or a LibreOffice export bug? Our reader also folds it (see `docs/formats/ms-doc/revisions-and-comments.md`), so the cause is not yet settled.
-- Next: read the paragraph-mark revision in the MS-DOC spec, then compare the two outputs at paragraph level.
+- Detail: DOCX has 9 `w:ins` and 5 `w:del`. The source has one paragraph-mark insertion that the dump used to fold into a text run (CP 1653, a CR at the start of the run "Adding something else for tracked change"). The dump now reports it as its own revision with `paragraphMark` true, so it counts 9 insertions and 5 deletions, the same as the DOCX `w:ins` and `w:del`.
+- Not settled: the ODT count of 8 insertions in an earlier note. Our matrix counts ODT as `text:changed-region` elements (12 on this file), and that is a different unit, so the 8 was not reproduced here.
 
 ## L3: ww8scan.hxx offset comments do not match the FIB layout
 
@@ -33,9 +32,9 @@ Status values:
 
 ## L4: the DOCX revision marks have no count for paragraph-mark changes
 
-- Status: observed.
+- Status: observed, and the dump now separates paragraph marks.
 - Found by: the same file as L2.
-- Detail: a paragraph-mark insertion appears as a `w:ins` with no text. Counting `w:ins` elements therefore counts paragraph marks as separate revisions, while counting runs does not. Any test that compares counts across formats must say which unit it counts.
+- Detail: a paragraph-mark insertion appears as a `w:ins` with no text. Counting `w:ins` elements counts paragraph marks as revisions. The dump now reports each paragraph mark as its own revision with `paragraphMark` true, so its counts are per mark in the same way as `w:ins`. Counts that count text runs instead still differ, and a test that compares across formats must say which unit it counts.
 
 ## L5: XLS comment authors are dropped on import
 

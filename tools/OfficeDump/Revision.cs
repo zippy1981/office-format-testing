@@ -29,8 +29,12 @@ namespace OfficeDump
         [JsonPropertyName("cpEnd")]
         public long CpEnd { get; set; }
 
-        /// <summary>Gets or sets the text of the run. Read as Latin-1 for compressed text, so non-ASCII may differ.</summary>
+        /// <summary>Gets or sets the text of the run. 8-bit text is read as Windows-1252.</summary>
         [JsonPropertyName("text")]
         public string Text { get; set; } = string.Empty;
+
+        /// <summary>Gets or sets a value indicating whether the revision is a paragraph mark. Null for ordinary text.</summary>
+        [JsonPropertyName("paragraphMark")]
+        public bool? ParagraphMark { get; set; }
     }
 }

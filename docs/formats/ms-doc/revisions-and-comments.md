@@ -20,7 +20,7 @@ Observed (corpus file `poi/MarkAuthorsTable.doc`):
 - LibreOffice to DOCX: 9 `w:ins`, 5 `w:del`. LibreOffice to ODT: 8 insertions, 4 deletions, 12 changed regions.
 - The dump reads `SttbfRMark` and reports the author names as `revisionAuthors`. It matches POI's expected list exactly.
 - Deletions have their own author and date sprms: `sprmCIbstRMarkDel` (0x4863) and `sprmCDttmRMarkDel` (0x6864), per the MS-DOC sprm table. An absent author means index 0, and a date of 1/1/1900 means not recorded.
-- The dump reads these sprms (`revisions` in the JSON). On `MarkAuthorsTable.doc` it finds 5 deletions and 8 insertions. LibreOffice writes 5 `w:del` and 9 `w:ins`. The deletion authors match. The extra `w:ins` is a paragraph-mark insertion with no text; the dump folds it into the neighbouring insertion. Reading paragraph marks is an open item below.
+- The dump reads these sprms (`revisions` in the JSON). On `MarkAuthorsTable.doc` it finds 5 deletions and 9 insertions. LibreOffice writes 5 `w:del` and 9 `w:ins`. The deletion authors match. One of the insertions is a paragraph mark (the CR at CP 1653, which starts the run "Adding something else for tracked change"). The mark carries the same insertion sprm as text, so the reader splits each CR out of its run and sets `paragraphMark` true.
 
 Where the author table is: `fcSttbfRMark` is the 52nd fc/lcb pair in `FibRgFcLcb97` (index 51, counted from `fcStshfOrig` at index 0). Its 8-byte entry is at FIB offset 154 + 8 × 51 = 562. This is verified against `poi/MarkAuthorsTable.doc`: the entry gives `fc` 5626 and `lcb` 66, and the Sttbf there has `fExtend` 0xFFFF, `cData` 4, and the four names.
 
@@ -64,7 +64,7 @@ These are the target forms that LibreOffice writes. They are the conversion targ
 ## 4. Open items
 
 - Find a `.doc` with a tracked paragraph-mark deletion and a format change. None of the current corpus files has one.
-- Read paragraph-mark insertions and deletions (the `w:ins` with no text that LibreOffice writes on `MarkAuthorsTable.doc`). The paragraph mark's properties live in the paragraph properties, not the character runs, so the revision reader does not see them.
+- Paragraph-mark deletions: none in the corpus yet. Insertions are read (see above). A paragraph mark carries the same sprms as text, found on its own CR character (CP), so no separate paragraph-property reading is needed for it.
 - Read `PlcfandRef` and `PlcfandTxt` so the dump can list each comment's author and text range.
 - Decide the first-release scope for revisions in the dump tool (see plan Phase 1d).
 

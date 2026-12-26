@@ -29,7 +29,7 @@ LibreOffice is the baseline converter. Its output is checked, not trusted: a dif
 | libreoffice/shapes-line-ellipse | no marks | body differs (L7) | body kept | U+0008 added |
 | libreoffice/tdf104239_numbering | no marks | body differs (L7) | body differs (L7) | page break and space lost |
 | poi/FloatingPictures | 1 comment | body differs (L7) | body differs (L7) | quotes added, spaces lost |
-| poi/MarkAuthorsTable | 8 insertions, 5 deletions, 3 comments | 8 insertions (9 in DOCX marks, L2), 4 deletions (L6), 3 comments | 8 insertions, 4 deletions (L6), 3 comments | body kept |
+| poi/MarkAuthorsTable | 9 insertions (one a paragraph mark), 5 deletions, 3 comments | 9 insertions, 4 deletions (L6), 3 comments | 9 insertions, 4 deletions (L6), 3 comments | body kept |
 | poi/Picture_Alternative_Text | no marks | body kept | body kept | |
 | poi/PasswordProtected | encrypted | not run | not run | LibreOffice asks for a password |
 | poi/password_password_cryptoapi | encrypted | not run | not run | LibreOffice asks for a password |
@@ -38,8 +38,8 @@ All comments match on every file where the original has comments, both paths.
 
 ## Findings
 
-- L2 (DOCX has 9 insertion marks, ODT and the dump show 8): still open. Seen again here on `MarkAuthorsTable.doc`.
-- L6 (new): two adjacent deletions by one author merge into one, and the second date is lost. This is the only revision-count change on `MarkAuthorsTable.doc` apart from L2.
+- L2 (the paragraph-mark count): resolved in the dump. The dump reports the paragraph mark separately, so its 9 insertions match DOCX.
+- L6 (new): two adjacent deletions by one author merge into one, and the second date is lost. This is the only revision-count change left on `MarkAuthorsTable.doc`.
 - L8 (new): PowerPoint comment text loses carriage returns. See the Excel and PowerPoint section.
 - L7 (new): body text changes on the round trip for five files. Only the page break and the merge field text look like content loss. Not yet reduced to small files.
 - Reader fix found by this matrix: 8-bit text was decoded as Latin-1, not Windows-1252. Fixed in `PieceTable.cs`, with a test (`BodyTextTests.EightBitTextIsWindows1252`).

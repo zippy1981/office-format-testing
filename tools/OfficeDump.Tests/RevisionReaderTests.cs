@@ -33,8 +33,12 @@ namespace OfficeDump.Tests
             Assert.Null(report.Error);
             var insertions = report.Revisions.Where(r => r.Kind == "insertion").ToList();
             var deletions = report.Revisions.Where(r => r.Kind == "deletion").ToList();
-            Assert.Equal(8, insertions.Count);
+
+            // 8 text insertions and 1 paragraph mark, which LibreOffice writes as a separate w:ins (9 in DOCX).
+            Assert.Equal(9, insertions.Count);
             Assert.Equal(5, deletions.Count);
+            var mark = Assert.Single(insertions, r => r.ParagraphMark == true);
+            Assert.Equal("\r", mark.Text);
             var authors = deletions.Select(r => r.Author).Distinct().OrderBy(a => a, StringComparer.Ordinal).ToArray();
             Assert.Equal(DeletionAuthors, authors);
             Assert.Contains(insertions, r => r.Author == "Ryan Lauck" && r.Text == " my insert");
