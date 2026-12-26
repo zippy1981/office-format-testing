@@ -41,6 +41,6 @@ Each file below is a test document for the Word binary format (.doc). For each f
 ## What is not covered yet
 
 - No file here has a tracked formatting change (property revision), or a deleted paragraph mark. Those need more samples from `sw/qa/extras/ooxmlexport/data/` (DOCX only) or an older `.doc` source.
-- No file has been checked for the revision-mark sprms (0x0800, 0x0801) directly. The dump tool does not parse sprms yet, so the revision result above comes from LibreOffice's output.
-- The `.xls` and `.ppt` files are only checked as containers and by LibreOffice output. The dump does not parse their streams yet (no MS-XLS or MS-PPT reader).
+- The revision sprms are read by the dump tool (`revisions` in the report). On `poi/MarkAuthorsTable.doc` it finds 5 deletions and 8 insertions, against LibreOffice's 5 `w:del` and 9 `w:ins`. The ninth insertion is a paragraph-mark insertion, which the dump does not separate yet.
+- The `.xls` and `.ppt` files are only checked as containers and by LibreOffice output. The dump does not parse their streams yet (no MS-XLS or MS-PPT reader; the spec summaries are in `docs/formats/ms-xls/` and `docs/formats/ms-ppt/`).
 - LibreOffice sample sets for `sc/qa` and `sd/qa` are not in the corpus yet.
