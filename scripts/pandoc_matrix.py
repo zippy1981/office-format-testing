@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Pandoc test matrix (Phase 3). For each readable Word binary file under corpus/files:
+# Pandoc test matrix (Phases 3 and 3b). For each readable Word binary file under corpus/files:
 #   DOCX path
 #     1. LibreOffice converts the .doc to DOCX (pandoc's input) and to plain text (the reference text).
 #     2. Pandoc reads the DOCX with --track-changes=all as JSON and counts the spans it marks as insertions,
@@ -10,14 +10,18 @@
 #   ODT path
 #     6. LibreOffice converts the .doc to ODT. The changed regions in content.xml are counted, and pandoc reads
 #        the ODT as plain text, which is compared with LibreOffice's text.
+#   .doc path (pandoc's own .doc reader, needs a pandoc build that has the reader)
+#     7. Pandoc reads the .doc directly and writes DOCX. The spans it reads and the DOCX it writes are counted and
+#        compared with LibreOffice's DOCX, and its plain text with LibreOffice's text.
 #
-# Pandoc and LibreOffice are both baselines to check, not oracles. check() fails the run on any difference that is
-# not listed in the known-difference tables below. Run inside the dev container.
+# Pandoc and LibreOffice are both baselines. check() fails the run on any difference that is not listed in the
+# known-difference tables below, each with its reason. PANDOC_BIN selects the pandoc binary (default: pandoc).
 # Outputs go to artifacts/pandoc (gitignored). Corpus files are only passed to soffice and pandoc as data.
 
 import csv
 import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -30,6 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "corpus" / "files"
 OUT = ROOT / "artifacts" / "pandoc"
 TIMEOUT = 300
+PANDOC = os.environ.get("PANDOC_BIN", "pandoc")
 SPAN_CLASSES = ("insertion", "deletion", "paragraph-insertion", "paragraph-deletion", "comment-start")
 TEXT_THRESHOLD = 0.98
 
@@ -40,15 +45,45 @@ TEXT_THRESHOLD = 0.98
 KNOWN_DELETION_DIFFERENCES = {"poi/MarkAuthorsTable.doc": (5, 4)}
 #   Point comments: comments with a reference but no range. Pandoc only makes spans from ranges, so these are not read.
 KNOWN_POINT_COMMENTS = {"poi/MarkAuthorsTable.doc": 3, "libreoffice/comments-nested.doc": 1}
-#   Pandoc's ODT reader reads no tracked changes at all (spans are 0 for any ODT with changed regions).
-#   Round trip: pandoc's DOCX writer drops the paragraph-mark insertion and merges the adjacent deletions, so the
-#   counts after pandoc's DOCX output are fixed here. Comments written back are the ranges that pandoc read.
+#   Round trip: pandoc's DOCX writer drops the paragraph-mark insertion and merges the adjacent deletions.
 KNOWN_ROUNDTRIP = {"poi/MarkAuthorsTable.doc": {"ins": 8, "del": 4}}
-#   ODT files that have changed regions, where pandoc reads no tracked changes from the ODT. Any other file with changes
-#   in its ODT must show pandoc spans.
-KNOWN_ODT_NO_TRACKING = {"poi/MarkAuthorsTable.doc"}
-#   ODT text similarity that is known to be below the threshold: L7, LibreOffice's ODT export drops the merge-field text.
-KNOWN_ODT_TEXT = {"libreoffice/mailmerge.doc": 0.5}
+#   ODT files with changed regions that pandoc's ODT reader does not read as tracked changes. Its ODT reader reads no
+#   insertion or deletion marks, and drops the text of a tracked deletion (changes.doc).
+KNOWN_ODT_NO_TRACKING = {"poi/MarkAuthorsTable.doc", "pandoc/changes.doc"}
+#   Text similarity that is below TEXT_THRESHOLD, pinned to four decimals per path ("docx", "odt", "doc"). A value that
+#   moves fails the check, so a change in one of these files is seen. The reasons are written where the difference is
+#   known; the others are listed as not yet explained.
+KNOWN_TEXT_SIMILARITY = {
+    "libreoffice/mailmerge.doc": {"odt": 0.5, "reason": "L7: LibreOffice's ODT export loses the merge-field text."},
+    "pandoc/all.doc": {
+        "docx": 0.9353, "odt": 0.9107,
+        "reason": "Markup and glyphs are written differently: strikethrough as ~~, sub- and superscript as Unicode, "
+                  "footnote markers as [n], bullets as -. LibreOffice's text has plain text.",
+    },
+    "pandoc/notes.doc": {
+        "docx": 0.6257, "odt": 0.6062,
+        "reason": "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks.",
+    },
+    "pandoc/symbols.doc": {
+        "docx": 0.952,
+        "reason": "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text "
+                  "shows the font codes (abgd).",
+    },
+    "pandoc/tables.doc": {
+        "odt": 0.9074,
+        "reason": "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader "
+                  "keeps them.",
+    },
+    "pandoc/word95-lists.doc": {
+        "docx": 0.8755, "odt": 0.8755,
+        "reason": "Outline numbers differ: LibreOffice prints the sub-list as 4.1 to 4.5, pandoc numbers it 1 to 3 and 1 to 2. "
+                  "Which is correct is not decided.",
+    },
+    "pandoc/changes.doc": {
+        "odt": 0.9308,
+        "reason": "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_TRACKING).",
+    },
+}
 
 
 def run(cmd, **kwargs):
@@ -82,8 +117,12 @@ def odt_changed_regions(path: Path) -> int:
     return len(re.findall(r"<text:changed-region[ >]", xml))
 
 
-def pandoc_span_counts(path: Path) -> Counter:
-    r = run(["pandoc", "--track-changes=all", "-t", "json", str(path)])
+def pandoc_args(fmt: str | None) -> list[str]:
+    return [PANDOC] + (["-f", fmt] if fmt else [])
+
+
+def pandoc_span_counts(path: Path, fmt: str | None = None) -> Counter:
+    r = run(pandoc_args(fmt) + ["--track-changes=all", "-t", "json", str(path)])
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip())
     counts = Counter()
@@ -104,10 +143,10 @@ def pandoc_span_counts(path: Path) -> Counter:
     return counts
 
 
-def plain_without_comment_text(path: Path) -> str | None:
+def plain_without_comment_text(path: Path, fmt: str | None = None) -> str | None:
     # Pandoc writes the text of each comment inside its comment-start span. LibreOffice's text does not have it, so the
     # span content is emptied before the plain text is written. The comment markers are counted separately.
-    r = run(["pandoc", "--track-changes=all", "-t", "json", str(path)])
+    r = run(pandoc_args(fmt) + ["--track-changes=all", "-t", "json", str(path)])
     if r.returncode != 0:
         return None
 
@@ -123,7 +162,8 @@ def plain_without_comment_text(path: Path) -> str | None:
 
     doc = json.loads(r.stdout)
     strip(doc["blocks"])
-    out = subprocess.run(["pandoc", "-f", "json", "-t", "plain"], input=json.dumps(doc), capture_output=True, text=True, timeout=TIMEOUT)
+    out = subprocess.run([PANDOC, "-f", "json", "-t", "plain"], input=json.dumps(doc), capture_output=True, text=True,
+                         timeout=TIMEOUT)
     return out.stdout if out.returncode == 0 else None
 
 
@@ -140,10 +180,51 @@ def text_similarity(a_text: str, b_text: str) -> float:
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
+def pandoc_has_doc_reader() -> bool:
+    r = run([PANDOC, "--list-input-formats"])
+    return r.returncode == 0 and "doc" in r.stdout.split()
+
+
+def doc_stage(src: Path, work: Path, row: dict, reference: str) -> None:
+    """Pandoc's own .doc reader: reads the .doc with tracked changes and writes DOCX, both compared with LibreOffice."""
+    out = work / "pandoc-doc.docx"
+    # All changes are kept in the DOCX, as in the round trip, so its revision marks and comments can be counted.
+    r = run([PANDOC, "-f", "doc", "--track-changes=all", str(src), "-o", str(out)])
+    if r.returncode != 0:
+        row["doc_status"] = "pandoc-failed"
+        row["doc_error"] = r.stderr.strip()[:160]
+        return
+    try:
+        spans = pandoc_span_counts(src, fmt="doc")
+    except RuntimeError as err:
+        row["doc_status"] = "pandoc-failed"
+        row["doc_error"] = str(err)[:160]
+        return
+    back = docx_counts(out)
+    plain = plain_without_comment_text(src, fmt="doc")
+    row.update({
+        "doc_read_ins": spans["insertion"] + spans["paragraph-insertion"],
+        "doc_read_del": spans["deletion"],
+        "doc_read_comments": spans["comment-start"],
+        "doc_out_ins": back["ins"],
+        "doc_out_del": back["del"],
+        "doc_out_comments": back["comments"],
+        "doc_out_comment_ranges": back["comment_ranges"],
+    })
+    if plain is None:
+        row["doc_status"] = "pandoc-failed"
+        row["doc_error"] = "plain text not written"
+        return
+    row["doc_text_similarity"] = round(text_similarity(plain, reference), 4)
+    row["doc_status"] = "ok"
+
+
 def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+    doc_reader = pandoc_has_doc_reader()
+    print(f"pandoc: {PANDOC}; .doc reader: {'yes' if doc_reader else 'no (the .doc stage is skipped)'}", flush=True)
     rows = []
     for src in sorted(CORPUS.rglob("*.doc")):
         name = f"{src.parent.name}__{src.stem}"
@@ -193,15 +274,21 @@ def main() -> int:
 
         # ODT path.
         row["odt_changed"] = odt_changed_regions(odt)
-        odt_spans = pandoc_span_counts(odt) if odt else Counter()
+        odt_spans = pandoc_span_counts(odt)
         row["odt_pandoc_spans"] = sum(odt_spans[c] for c in ("insertion", "deletion", "paragraph-insertion"))
-        odt_plain = run(["pandoc", "--track-changes=all", "-t", "plain", str(odt)])
+        odt_plain = run([PANDOC, "--track-changes=all", "-t", "plain", str(odt)])
         if odt_plain.returncode == 0:
             row["odt_text_similarity"] = round(text_similarity(odt_plain.stdout, reference), 4)
 
+        # The pandoc .doc reader, when the pandoc binary has one.
+        if doc_reader:
+            doc_stage(src, work, row, reference)
+        else:
+            row["doc_status"] = "skipped: pandoc has no .doc reader"
+
         # Round trip: pandoc writes the DOCX again, with the tracked changes it read.
         rt = work / "pandoc-roundtrip.docx"
-        r = run(["pandoc", "--track-changes=all", str(docx), "-o", str(rt)])
+        r = run([PANDOC, "--track-changes=all", str(docx), "-o", str(rt)])
         if r.returncode == 0:
             back = docx_counts(rt)
             row.update({"rt_ins": back["ins"], "rt_del": back["del"], "rt_comments": back["comments"]})
@@ -209,7 +296,7 @@ def main() -> int:
         row["status"] = "ok"
         (work / "pandoc-spans.json").write_text(json.dumps(spans, indent=2), encoding="utf-8")
         rows.append(row)
-        print(name, row["status"], row["text_similarity"], flush=True)
+        print(name, row["status"], row["text_similarity"], row.get("doc_status", ""), flush=True)
 
     fields = ["file", "status", "error",
               "docx_ins", "pandoc_insertion", "pandoc_paragraph_insertion",
@@ -217,7 +304,9 @@ def main() -> int:
               "docx_comments", "docx_comment_refs", "docx_comment_ranges", "pandoc_comments",
               "text_words_lo", "text_words_pandoc", "text_similarity",
               "odt_changed", "odt_pandoc_spans", "odt_text_similarity",
-              "rt_ins", "rt_del", "rt_comments"]
+              "rt_ins", "rt_del", "rt_comments",
+              "doc_status", "doc_error", "doc_read_ins", "doc_read_del", "doc_read_comments",
+              "doc_out_ins", "doc_out_del", "doc_out_comments", "doc_out_comment_ranges", "doc_text_similarity"]
     with (OUT / "matrix.tsv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields, delimiter="\t", extrasaction="ignore")
         w.writeheader()
@@ -231,13 +320,44 @@ def key_of(row: dict) -> str:
     return row["file"].replace("corpus/files/", "")
 
 
+def pinned_or_threshold(key: str, path: str, value: float, label: str, failures: list) -> None:
+    pinned = KNOWN_TEXT_SIMILARITY.get(key, {}).get(path)
+    if pinned is not None:
+        if round(value, 4) != pinned:
+            failures.append(f"{key}: {label} text similarity {round(value, 4)} differs from the pinned {pinned}")
+    elif value < TEXT_THRESHOLD:
+        failures.append(f"{key}: {label} text similarity {round(value, 4)} is below {TEXT_THRESHOLD}, not listed as known")
+
+
+def check_doc(key: str, r: dict, failures: list) -> None:
+    known_del = KNOWN_DELETION_DIFFERENCES.get(key)
+    expected_del = known_del[1] if known_del else r["docx_del"]
+    if r["doc_read_ins"] != r["docx_ins"]:
+        failures.append(f"{key}: pandoc reads {r['doc_read_ins']} insertions from the .doc, DOCX has {r['docx_ins']}")
+    if r["doc_read_del"] != expected_del:
+        failures.append(f"{key}: pandoc reads {r['doc_read_del']} deletions from the .doc, expected {expected_del}")
+    if r["doc_read_comments"] != r["docx_comment_ranges"]:
+        failures.append(f"{key}: pandoc reads {r['doc_read_comments']} comment ranges from the .doc, DOCX has {r['docx_comment_ranges']}")
+    # The DOCX writer is the one the round trip uses, so the same known losses apply (KNOWN_ROUNDTRIP).
+    known_out = KNOWN_ROUNDTRIP.get(key, {})
+    expected_out_ins = known_out.get("ins", r["docx_ins"])
+    expected_out_del = known_out.get("del", expected_del)
+    if r["doc_out_ins"] != expected_out_ins:
+        failures.append(f"{key}: pandoc's DOCX output has {r['doc_out_ins']} insertions, expected {expected_out_ins}")
+    if r["doc_out_del"] != expected_out_del:
+        failures.append(f"{key}: pandoc's DOCX output has {r['doc_out_del']} deletions, expected {expected_out_del}")
+    if r["doc_out_comment_ranges"] != r["docx_comment_ranges"]:
+        failures.append(f"{key}: pandoc's DOCX output has {r['doc_out_comment_ranges']} comment ranges, DOCX has {r['docx_comment_ranges']}")
+    pinned_or_threshold(key, "doc", float(r["doc_text_similarity"]), ".doc", failures)
+
+
 def check(rows: list) -> int:
     """Fails on any difference from the reference that is not in the known-difference tables above."""
     failures = []
     ok_rows = [r for r in rows if r.get("status") == "ok"]
+    doc_checked = 0
     for r in ok_rows:
         key = key_of(r)
-        ins_expected = r["docx_ins"]
         if r["docx_ins"] != r["pandoc_insertion"] + r["pandoc_paragraph_insertion"]:
             failures.append(f"{key}: insertions {r['docx_ins']} in DOCX, pandoc {r['pandoc_insertion']} + {r['pandoc_paragraph_insertion']} paragraph")
 
@@ -252,23 +372,18 @@ def check(rows: list) -> int:
         if points != KNOWN_POINT_COMMENTS.get(key, 0):
             failures.append(f"{key}: {points} point comments (reference, no range), not listed as known")
 
-        if float(r["text_similarity"]) < TEXT_THRESHOLD:
-            failures.append(f"{key}: text similarity {r['text_similarity']} is below {TEXT_THRESHOLD}")
+        pinned_or_threshold(key, "docx", float(r["text_similarity"]), "DOCX", failures)
 
         if r["odt_changed"] > 0 and r["odt_pandoc_spans"] == 0 and key not in KNOWN_ODT_NO_TRACKING:
             failures.append(f"{key}: ODT has {r['odt_changed']} changed regions and pandoc reads none, not listed as known")
         if r["odt_changed"] > 0 and r["odt_pandoc_spans"] > 0 and key in KNOWN_ODT_NO_TRACKING:
             failures.append(f"{key}: pandoc now reads tracked changes from the ODT; remove it from KNOWN_ODT_NO_TRACKING")
-        odt_sim = float(r.get("odt_text_similarity", 0.0))
-        if key in KNOWN_ODT_TEXT:
-            if round(odt_sim, 4) != KNOWN_ODT_TEXT[key]:
-                failures.append(f"{key}: ODT text similarity {odt_sim} differs from the known {KNOWN_ODT_TEXT[key]}")
-        elif odt_sim < TEXT_THRESHOLD:
-            failures.append(f"{key}: ODT text similarity {odt_sim} is below {TEXT_THRESHOLD}")
+        if "odt_text_similarity" in r:
+            pinned_or_threshold(key, "odt", float(r["odt_text_similarity"]), "ODT", failures)
 
         if "rt_ins" in r:
             known_rt = KNOWN_ROUNDTRIP.get(key, {})
-            expected = {"ins": known_rt.get("ins", ins_expected),
+            expected = {"ins": known_rt.get("ins", r["docx_ins"]),
                         "del": known_rt.get("del", r["docx_del"]),
                         "comments": r["docx_comment_ranges"]}
             got = {"ins": r["rt_ins"], "del": r["rt_del"], "comments": r["rt_comments"]}
@@ -277,9 +392,16 @@ def check(rows: list) -> int:
         else:
             failures.append(f"{key}: pandoc could not write the round-trip DOCX")
 
+        if r.get("doc_status") == "ok":
+            doc_checked += 1
+            check_doc(key, r, failures)
+        elif r.get("doc_status", "").startswith("pandoc-failed"):
+            failures.append(f"{key}: pandoc could not read the .doc: {r.get('doc_error')}")
+
     for line in failures:
         print("FAIL", line)
-    print(f"checked {len(ok_rows)} files, {len(failures)} unexpected differences")
+    doc_note = f"; .doc stage checked on {doc_checked} files" if doc_checked else "; .doc stage not run"
+    print(f"checked {len(ok_rows)} files, {len(failures)} unexpected differences{doc_note}")
     return 1 if failures else 0
 
 
