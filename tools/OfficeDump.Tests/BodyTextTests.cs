@@ -27,6 +27,22 @@ namespace OfficeDump.Tests
             Assert.StartsWith("\u000bThe Lifecycle of a Project", report.Body, System.StringComparison.Ordinal);
         }
 
+        /// <summary>8-bit text is decoded as Windows-1252: byte 0x92 is a right single quote, as LibreOffice reads it.</summary>
+        [Fact]
+        public void EightBitTextIsWindows1252()
+        {
+            var sample = FindFromRepoRoot(Path.Combine("corpus", "files", "poi", "FloatingPictures.doc"));
+            if (sample is null)
+            {
+                return;
+            }
+
+            var body = OleDumper.Dump(sample).Body!;
+
+            Assert.Contains('\u2019', body);
+            Assert.DoesNotContain('\u0092', body);
+        }
+
         private static string? FindFromRepoRoot(string relative)
         {
             var dir = new DirectoryInfo(System.AppContext.BaseDirectory);

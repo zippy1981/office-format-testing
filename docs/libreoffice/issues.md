@@ -43,3 +43,21 @@ Status values:
 - Found by: `corpus/files/poi/comments.xls` and `corpus/files/poi/SimpleWithComments.xls`, converted with LibreOffice 24.2.7.2 to XLSX and to ODS.
 - Detail: the Note records name the authors ("Sven Nissel" for `comments.xls`, "Yegor Kozlov" for `SimpleWithComments.xls`, which POI's `TestExcelExtractor` also expects). LibreOffice writes "Unknown Author" for every comment in both outputs (`xl/comments1.xml` and the `dc:creator` in `content.xml`). The comment text is kept. For `SimpleWithComments.xls` the author also appears as a prefix in the text.
 - Next: check whether LibreOffice reads `NoteSh.stAuthor` at all, using a file with no text prefix.
+
+## L6: adjacent deletions by one author merge, and the second date is lost
+
+- Status: observed on the round trip, reproduced on two paths (DOCX and ODT).
+- Found by: `corpus/files/poi/MarkAuthorsTable.doc`, run through `scripts/roundtrip_matrix.py` with LibreOffice 24.2.7.2.
+- Detail: the original has two deletions by " " at CPs 1262-1263 (dated 2010-05-26T09:55) and 1263-1265 (dated 09:54). After either round trip they are one deletion at 1262-1265 with the first date, 09:55. The text is kept ("ile"), but the count drops from 5 deletions to 4, and the 09:54 date is gone.
+- Next: check whether LibreOffice merges any adjacent redlines by one author, or only when the dates are close. Not filed upstream.
+
+## L7: body text changes on round trip (shapes, page break, space, merge fields)
+
+- Status: observed on the round trip. Not analysed to the cause.
+- Found by: `scripts/roundtrip_matrix.py` on the corpus .doc files, comparing the plain `body` of the original with the body after doc to docx to doc, and doc to odt to doc.
+- Detail: `shapes-line-ellipse.doc` gains one U+0008 (drawing anchor) per shape in the body after the DOCX path. `tdf104239_numbering.doc` loses a space and a U+000C (page break) on the DOCX path, and the page break on the ODT path. `mailmerge.doc` loses its MERGEFIELD field text and field end marks (U+0013, U+0014, U+0015) on the ODT path. `FloatingPictures.doc` gains straight double quotes and loses spaces on both paths.
+- Next: decide which of these are content loss, and reduce each to a small file. Only the page break and the merge fields look like content loss.
+
+## Corrected: 8-bit text was read as Latin-1 (our bug, not LibreOffice)
+
+- The matrix showed `FloatingPictures.doc` with U+0092 where LibreOffice has U+2019. Word stores 8-bit text in the ANSI code page, so the dump was decoding it wrongly. `tools/OfficeDump/PieceTable.cs` now uses Windows-1252 (commit on the `phase-2l-roundtrip-matrix` layer). This is right for Western documents. A document in another ANSI code page would still be decoded wrongly, because the reader does not yet read the document's code page.
