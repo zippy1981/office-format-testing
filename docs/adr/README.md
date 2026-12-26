@@ -28,3 +28,4 @@ ADRs capture significant decisions. They explain why, not just what.
 | Platform | [PLT-0001](platform/PLT-0001-conformance-testing-approach.md) | Conformance testing approach | Accepted | 2026-12-25 |
 | Platform | [PLT-0002](platform/PLT-0002-dotnet-10-and-dotnet-tool-packaging.md) | .NET 10 and .NET tool packaging for OfficeDump | Accepted | 2026-12-25 |
 | Platform | [PLT-0003](platform/PLT-0003-warnings-as-errors-and-analyzers.md) | Warnings as errors and code analyzers for tools/ | Accepted | 2026-12-25 |
+| Platform | [PLT-0004](platform/PLT-0004-dump-output-formats.md) | Dump output formats and the importer | Accepted | 2026-12-25 |

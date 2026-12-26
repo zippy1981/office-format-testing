@@ -120,6 +120,7 @@ namespace OfficeDump
 
         /// <summary>Gets the warnings about values that do not match the spec.</summary>
         [JsonPropertyName("notes")]
-        public List<string> Notes { get; } = new List<string>();
+        [JsonInclude]
+        public List<string> Notes { get; private set; } = new List<string>();
     }
 }

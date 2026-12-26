@@ -21,4 +21,31 @@ dotnet tool install --global --add-source artifacts/nupkg OfficeDump
 - OLE storages and streams (via OpenMcdf).
 - The FIB base fields, the text CP counts, `cbRgFcLcb`, `cswNew`, and the effective `nFib` (MS-DOC 2.5, 2.5.14).
 
-The output is JSON. Later versions add YAML and XML output, and an importer.
+## Output formats
+
+```bash
+office-dump file.doc                    # JSON (default)
+office-dump --format xml file.doc       # XML
+office-dump --format yaml file.doc      # YAML
+```
+
+All three carry the same fields. JSON is the reference form. Every XML element has a `type` attribute (`object`, `array`, `string`, `number`, `bool`, or `null`). Strings that hold control characters, such as the `\u0003` prefix on some OLE names, are base64 encoded in XML.
+
+## Import
+
+```bash
+office-dump import dump.xml     # reads .json, .xml, .yaml or .yml, prints JSON
+```
+
+The importer reads a dump back into the same model and prints it as JSON, so a dump in one format can be compared with a dump in another. The exit code is 1 when the dump is malformed.
+
+## Exit codes
+
+- 0: the file was read.
+- 1: the file is not a readable compound file, or it has no WordDocument stream, or the dump is malformed.
+- 2: bad arguments.
+
+## Damaged and encrypted files
+
+- A file that is not a compound file is reported with an `error` field, and the tool does not crash.
+- When `fEncrypted` is set, only the first 68 bytes of the WordDocument stream are read (MS-DOC 2.2.6). Later FIB fields are not reported, and a note says so.

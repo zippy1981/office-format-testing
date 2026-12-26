@@ -20,7 +20,8 @@ namespace OfficeDump
 
         /// <summary>Gets the OLE storages and streams, in walk order.</summary>
         [JsonPropertyName("entries")]
-        public List<DumpEntry> Entries { get; } = new List<DumpEntry>();
+        [JsonInclude]
+        public List<DumpEntry> Entries { get; private set; } = new List<DumpEntry>();
 
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
