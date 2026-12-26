@@ -30,4 +30,7 @@ You change and verify the OfficeDump .NET tool. All builds and tests run inside 
 - The XML comments in `.csproj` files cannot contain `--`. Use words instead.
 - `dotnet tool install` prints help instead of an error when a flag is unknown. Drop `-nologo`, which it does not accept.
 - OpenMcdf 3.x uses `RootStorage.OpenRead`, `Storage.EnumerateEntries`, and `TryOpenStream`. The entry size is `Length`. Its `EntryInfo` class name clashes with a name in this project, so the dump uses `DumpEntry`.
-- Build currently has 0 warnings. Nothing enforces that yet (no `TreatWarningsAsErrors`, no coverage tool). Report the count anyway.
+- `tools/Directory.Build.props` sets `TreatWarningsAsErrors`, `EnableNETAnalyzers`, `AnalysisLevel` latest-all, and XML doc generation. It also references StyleCop.Analyzers, Roslynator.Analyzers, and BannedApiAnalyzers with default settings. `tools/stylecop.json` sets the copyright header text that every file must start with.
+- Types are `internal`, and the tests see them through `Properties/AssemblyInfo.cs` (`InternalsVisibleTo`). The test class is `public` because xUnit requires it.
+- Analyzer violations fail the build, so fix them, do not suppress them. Common ones: SA1134 (attributes on their own line), SA1516 (blank lines between members), SA1407 (parenthesize mixed operators), SA1108 (comments above the statement, not after it), SA1623 (bool summaries start with "Gets or sets a value indicating whether").
+- Still no coverage threshold. Coverage is not measured.

@@ -1,47 +1,64 @@
-using OpenMcdf;
+// <copyright file="OleDumper.cs" company="office-format-testing contributors">
+// Licensed under the MIT License. See LICENSE in the project root.
+// </copyright>
 
-namespace OfficeDump;
-
-/// <summary>Opens a Word Binary File and builds the dump (OLE entries plus FIB).</summary>
-public static class OleDumper
+namespace OfficeDump
 {
-    public static Report Dump(string path)
+    using System;
+    using System.Collections.Generic;
+    using System.IO;
+    using OpenMcdf;
+
+    /// <summary>Opens a Word Binary File and builds the dump: OLE entries plus the FIB.</summary>
+    internal static class OleDumper
     {
-        var report = new Report { File = Path.GetFileName(path) };
-
-        using var root = RootStorage.OpenRead(path);
-        ListEntries(root, prefix: "", report.Entries);
-
-        if (!root.TryOpenStream("WordDocument", out var wordStream) || wordStream is null)
+        /// <summary>Dumps one file.</summary>
+        /// <param name="path">The path of the .doc file.</param>
+        /// <returns>The report, which carries an error when the file is not a Word Binary File.</returns>
+        public static Report Dump(string path)
         {
-            report.Error = "no WordDocument stream: not a Word Binary File (MS-DOC 2.1.1)";
+            ArgumentNullException.ThrowIfNull(path);
+
+            var report = new Report { File = Path.GetFileName(path) };
+
+            using var root = RootStorage.OpenRead(path);
+            ListEntries(root, string.Empty, report.Entries);
+
+            if (!root.ContainsEntry("WordDocument"))
+            {
+                report.Error = "no WordDocument stream: not a Word Binary File (MS-DOC 2.1.1)";
+                return report;
+            }
+
+            using var wordStream = root.OpenStream("WordDocument");
+            var data = new byte[wordStream.Length];
+            wordStream.ReadExactly(data, 0, data.Length);
+            var (fib, error) = FibReader.Read(data);
+            report.Fib = fib;
+            report.Error = error;
             return report;
         }
 
-        var data = new byte[wordStream.Length];
-        wordStream.ReadExactly(data, 0, data.Length);
-        var (fib, error) = FibReader.Read(data);
-        report.Fib = fib;
-        report.Error = error;
-        return report;
-    }
-
-    /// <summary>Walks every storage and stream depth first, recording paths like "ObjectPool/_123/\u0003ObjInfo".</summary>
-    public static void ListEntries(Storage storage, string prefix, List<DumpEntry> into)
-    {
-        foreach (var entry in storage.EnumerateEntries())
+        /// <summary>Walks every storage and stream depth first, recording paths such as "ObjectPool/_123/\u0003ObjInfo".</summary>
+        /// <param name="storage">The storage to walk.</param>
+        /// <param name="prefix">The path of the storage, with a trailing "/" when not empty.</param>
+        /// <param name="into">The list that receives the entries.</param>
+        public static void ListEntries(Storage storage, string prefix, List<DumpEntry> into)
         {
-            var path = prefix + entry.Name;
-            if (entry.Type == EntryType.Stream)
+            foreach (var entry in storage.EnumerateEntries())
             {
-                into.Add(new DumpEntry { Name = path, Kind = "stream", Size = entry.Length });
-            }
-            else if (entry.Type == EntryType.Storage)
-            {
-                into.Add(new DumpEntry { Name = path + "/", Kind = "storage", Size = null });
-                if (storage.TryOpenStorage(entry.Name, out var child) && child is not null)
+                var path = prefix + entry.Name;
+                if (entry.Type == EntryType.Stream)
                 {
-                    ListEntries(child, path + "/", into);
+                    into.Add(new DumpEntry { Name = path, Kind = "stream", Size = entry.Length });
+                }
+                else if (entry.Type == EntryType.Storage)
+                {
+                    into.Add(new DumpEntry { Name = path + "/", Kind = "storage", Size = null });
+                    if (storage.TryOpenStorage(entry.Name, out var child) && child is not null)
+                    {
+                        ListEntries(child, path + "/", into);
+                    }
                 }
             }
         }
