@@ -34,9 +34,13 @@ Each file below is a test document for the Word binary format (.doc). For each f
 | `poi/Picture_Alternative_Text.doc` | `test-data/document/` | `33274ab285274ebd` | Alternative text on pictures. | `TestPictures.java` | Dump: `ccpText` 2, no comments. |
 | `poi/PasswordProtected.doc` | `test-data/document/` | `863d2216a6f5bb4c` | Encrypted document; the method (XOR, RC4, or CryptoAPI) is not yet identified. The password is not recorded here. | `poi-integration-exceptions.csv` (expects `EncryptedDocumentException`) | Dump: `fEncrypted` is true. Only the first 68 bytes are read, as MS-DOC 2.2.6 requires. |
 | `poi/password_password_cryptoapi.doc` | `test-data/document/` | `f2d0dc59ad7ec235` | Encrypted document, RC4 CryptoAPI. Password is `password`. | `poi-integration-exceptions.csv` | Dump: `fEncrypted` is true. Only the first 68 bytes are read. |
+| `poi/comments.xls` | `test-data/spreadsheet/` | `85353e137ed884d4` | A workbook with cell comments. | No Java test opens this name. | Dump: not a Word file (expected error). LibreOffice to XLSX: 1 comments part. |
+| `poi/SimpleWithComments.xls` | `test-data/spreadsheet/` | `e3f2cc5b39c78c27` | Cell values 1 to 3 with comments on them. | `TestExcelExtractor.testWithComments` (expects the cell text `1 one`, `2 two`, `3 three` without comments) | Dump: not a Word file (expected error). LibreOffice to XLSX: 1 comments part. |
+| `poi/WithComments.ppt` | `test-data/slideshow/` | `7c0bf311e1ca5f8b` | A slide show with a comment. | `TestExtractor.testWithComments` (expects `This is a test comment` once comments are on) | Dump: not a Word file (expected error). LibreOffice to PPTX: comment parts present, and the comment text survives. |
 
 ## What is not covered yet
 
 - No file here has a tracked formatting change (property revision), or a deleted paragraph mark. Those need more samples from `sw/qa/extras/ooxmlexport/data/` (DOCX only) or an older `.doc` source.
 - No file has been checked for the revision-mark sprms (0x0800, 0x0801) directly. The dump tool does not parse sprms yet, so the revision result above comes from LibreOffice's output.
-- No `.xls` or `.ppt` file is in this set. Those are in the next step.
+- The `.xls` and `.ppt` files are only checked as containers and by LibreOffice output. The dump does not parse their streams yet (no MS-XLS or MS-PPT reader).
+- LibreOffice sample sets for `sc/qa` and `sd/qa` are not in the corpus yet.
