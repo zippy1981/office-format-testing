@@ -69,6 +69,13 @@ namespace OfficeDump
                 using var wordStream = root.OpenStream("WordDocument");
                 var data = new byte[wordStream.Length];
                 wordStream.ReadExactly(data, 0, data.Length);
+                if (Word6Reader.IsWord6(data))
+                {
+                    // Word 6.0 and Word 95 (wIdent 0xA5DC): the text only; the Word 97 structures do not apply.
+                    Word6Reader.Read(data, report);
+                    return report;
+                }
+
                 var (fib, error) = FibReader.Read(data);
                 report.Fib = fib;
                 report.Error = error;
