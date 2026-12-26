@@ -25,6 +25,7 @@ namespace OfficeDump
         private const int CcpHdrTxbxOffset = 104;
         private const int CbRgFcLcbOffset = 152;
         private const int FcLcbEntrySize = 8;
+        private const int PlainPrefixWhenEncrypted = 68;
         private const ushort WIdentExpected = 0xA5EC;
         private const ushort ExpectedCsw = 14;
 
@@ -72,6 +73,14 @@ namespace OfficeDump
                 FObfuscated = (flags & (1 << 15)) != 0,
             };
 
+            // 2.2.6: when fEncrypted is set, only the first 68 bytes of the WordDocument
+            // stream are plain. Fields beyond that are ciphertext, so they are not read.
+            int readable = fib.FEncrypted ? Math.Min(data.Length, PlainPrefixWhenEncrypted) : data.Length;
+            if (fib.FEncrypted)
+            {
+                fib.Notes.Add("fEncrypted is 1: only the first 68 bytes are plain (2.2.6); later FIB fields are not read");
+            }
+
             // 2.5.1 layout: csw at 32, FibRgW97 (28 bytes) at 34, cslw at 62,
             // FibRgLw97 at 64. The text counts below assume csw = 14 and cslw = 22.
             ushort csw = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(CswOffset));
@@ -80,20 +89,20 @@ namespace OfficeDump
                 fib.Notes.Add($"csw={csw}, expected 14 (FibRgW97 is 28 bytes); text counts may be wrong");
             }
 
-            if (data.Length >= CbMacOffset + 4)
+            if (readable >= CbMacOffset + 4)
             {
                 fib.CbMac = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(CbMacOffset));
             }
 
-            fib.CcpText = ReadInt32(data, CcpTextOffset);
-            fib.CcpFtn = ReadInt32(data, CcpFtnOffset);
-            fib.CcpHdd = ReadInt32(data, CcpHddOffset);
-            fib.CcpAtn = ReadInt32(data, CcpAtnOffset);
-            fib.CcpEdn = ReadInt32(data, CcpEdnOffset);
-            fib.CcpTxbx = ReadInt32(data, CcpTxbxOffset);
-            fib.CcpHdrTxbx = ReadInt32(data, CcpHdrTxbxOffset);
+            fib.CcpText = ReadInt32(data, readable, CcpTextOffset);
+            fib.CcpFtn = ReadInt32(data, readable, CcpFtnOffset);
+            fib.CcpHdd = ReadInt32(data, readable, CcpHddOffset);
+            fib.CcpAtn = ReadInt32(data, readable, CcpAtnOffset);
+            fib.CcpEdn = ReadInt32(data, readable, CcpEdnOffset);
+            fib.CcpTxbx = ReadInt32(data, readable, CcpTxbxOffset);
+            fib.CcpHdrTxbx = ReadInt32(data, readable, CcpHdrTxbxOffset);
 
-            ReadCswNew(data, fib);
+            ReadCswNew(data, readable, fib);
 
             if (fib.EffectiveNFib is not null && fib.EffectiveNFib != fib.NFib)
             {
@@ -107,9 +116,9 @@ namespace OfficeDump
         // blob (cbRgFcLcb * 8 bytes) at 154, then cswNew (2 bytes). If cswNew is
         // non-zero, FibRgCswNew follows, and nFibNew (2.5.11) is the real version
         // (2.5.14).
-        private static void ReadCswNew(byte[] data, FibInfo fib)
+        private static void ReadCswNew(byte[] data, int readable, FibInfo fib)
         {
-            if (data.Length < CbRgFcLcbOffset + 2)
+            if (readable < CbRgFcLcbOffset + 2)
             {
                 return;
             }
@@ -117,7 +126,7 @@ namespace OfficeDump
             ushort cbRgFcLcb = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(CbRgFcLcbOffset));
             fib.CbRgFcLcb = cbRgFcLcb;
             int cswNewOffset = CbRgFcLcbOffset + 2 + (FcLcbEntrySize * cbRgFcLcb);
-            if (data.Length < cswNewOffset + 2)
+            if (readable < cswNewOffset + 2)
             {
                 return;
             }
@@ -125,7 +134,7 @@ namespace OfficeDump
             ushort cswNew = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(cswNewOffset));
             fib.CswNew = cswNew;
 
-            if (cswNew != 0 && data.Length >= cswNewOffset + 4)
+            if (cswNew != 0 && readable >= cswNewOffset + 4)
             {
                 ushort nFibNew = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(cswNewOffset + 2));
                 fib.NFibNew = $"0x{nFibNew:X4}";
@@ -141,9 +150,9 @@ namespace OfficeDump
             }
         }
 
-        private static long? ReadInt32(byte[] data, int offset)
+        private static long? ReadInt32(byte[] data, int readable, int offset)
         {
-            if (offset + 4 > data.Length)
+            if (offset + 4 > readable)
             {
                 return null;
             }

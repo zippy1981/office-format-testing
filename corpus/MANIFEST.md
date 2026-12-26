@@ -1,0 +1,43 @@
+# Corpus manifest
+
+Each file below is a test document for the Word binary format (.doc). For each file this records where it came from, its license, what it is meant to show, which upstream test uses it, and what we observed when we ran the dump tool and a LibreOffice round trip.
+
+## Rules
+
+- Commit a file only when its source and license are recorded here. Downloaded files are untrusted: do not run code from inside them.
+- Store each file at `corpus/files/<source>/<name>`, unchanged from the source.
+- Record a SHA-256 for each file. Re-check the hash when a file is copied.
+- "Observed" lists what we measured. It does not prove the feature is correct. LibreOffice is the baseline converter, not the oracle; each claim below states which tool produced it.
+
+## Sources
+
+| Source | Repository | Commit | License |
+| --- | --- | --- | --- |
+| LibreOffice | [LibreOffice/core](https://github.com/LibreOffice/core) | `d3fedb24534ac54b7888427ffced29b9bd330eb1` | MPL-2.0 or LGPL (`COPYING.MPL`, `COPYING.LGPL` in that tree) |
+| Apache POI | [apache/poi](https://github.com/apache/poi) | `94a5c057ba4044174f991a3650099acf92b3c92d` | Apache-2.0 (ASF project; the license file is not in the sparse clone, so confirm before the first release) |
+
+## Files
+
+| File | Source path | SHA-256 (first 16) | Showcases | Used by | Observed |
+| --- | --- | --- | --- | --- | --- |
+| `libreoffice/comments-nested.doc` | `sw/qa/extras/ww8export/data/` | `172311dc0f42673c` | Nested comment replies (comment tree in ATRDPost10). | `ww8export.cxx`, `ooxmlexport2.cxx`, `rtfexport.cxx` | Dump: `ccpAtn` 30. LibreOffice to DOCX: 2 comment ranges, 3 comment references, 3 `w:comment` elements. |
+| `libreoffice/commented-table.doc` | `sw/qa/extras/ww8export/data/` | `33d235c3dcf3f6ac` | A comment anchored inside a table cell. | `ww8export.cxx` | Dump: `ccpAtn` 8. LibreOffice to DOCX: 1 comment. |
+| `libreoffice/image-comment-at-char.doc` | `sw/qa/extras/ww8export/data/` | `a2ffbc4e799b7c50` | A comment anchored at a character next to an image. | `ww8export3.cxx`, `ooxmlexport13.cxx` | Dump: `ccpAtn` 5. LibreOffice to DOCX: 1 comment. |
+| `libreoffice/mailmerge.doc` | `sw/qa/extras/ww8export/data/` | `402853b3507bb0b7` | Mail-merge fields (by file name; the fields are not inspected yet). | `ooxmlexport11.cxx`, `ww8export2.cxx` | Dump: `ccpHdd` 25, no comments. |
+| `libreoffice/shapes-line-ellipse.doc` | `sw/qa/extras/ww8export/data/` | `5185c20776e162e8` | Drawn shapes (line and ellipse) and text boxes. | `ww8export2.cxx` | Dump: `ccpTxbx` 11, `ccpHdd` 13, no comments. |
+| `libreoffice/tdf104239_numbering.doc` | `sw/qa/extras/ww8export/data/` | `62713fa50eeb1d50` | Outline and chapter numbering. | `ww8export3.cxx` | Dump: `ccpText` 4230, `nFibNew` 0x0101. |
+| `libreoffice/continuous-sections.doc` | `sw/qa/extras/ww8export/data/` | `4a40cd7f2880a6d9` | Continuous section breaks. | `ww8export.cxx` | Dump: `ccpText` 27, no comments. |
+| `libreoffice/gutter-left.doc` | `sw/qa/extras/ww8export/data/` | `f8d17c38b9b43c0e` | Page gutter on the left. | `ooxmlexport16.cxx`, `rtfexport4.cxx`, `ww8export3.cxx` | Dump: `ccpText` 27, no comments. |
+| `libreoffice/redline-1.doc` | `sw/qa/core/data/ww8/fail/` | `f57ccfbddd6399a3` | A damaged file: the compound-file byte-order mark is `FF20`, not `FFFE`. Used as a negative case. | None found by name search. | Dump: `not a readable compound file: Unsupported byte order`. The tool reports this as an error and does not crash. LibreOffice does not convert it. |
+| `poi/MarkAuthorsTable.doc` | `test-data/document/` | `42491fab86a86a7f` | Tracked changes: insertions and deletions, with an author table. | `TestRevisionMarkAuthorTable.java` (expects 4 authors: `Unknown`, `BSanders`, a single space, `Ryan Lauck`) | Dump: `ccpAtn` 60 and `ccpText` 16027. LibreOffice to DOCX: 9 insertions, 5 deletions, 3 comment references. LibreOffice to ODT: 8 insertions, 4 deletions, 12 changed regions, 3 annotations. The dump does not yet read the author table (`fcSttbfRMark`). |
+| `poi/FloatingPictures.doc` | `test-data/document/` | `41cc0cd8f2d73902` | Floating (anchored) pictures. | `TestPictures.java` (`testFloatingPictures`) | Dump: `ccpAtn` 21, `ccpHdd` 296. LibreOffice to DOCX: 1 comment. |
+| `poi/Picture_Alternative_Text.doc` | `test-data/document/` | `33274ab285274ebd` | Alternative text on pictures. | `TestPictures.java` | Dump: `ccpText` 2, no comments. |
+| `poi/PasswordProtected.doc` | `test-data/document/` | `863d2216a6f5bb4c` | Encrypted document; the method (XOR, RC4, or CryptoAPI) is not yet identified. The password is not recorded here. | `poi-integration-exceptions.csv` (expects `EncryptedDocumentException`) | Dump: `fEncrypted` is true. Only the first 68 bytes are read, as MS-DOC 2.2.6 requires. |
+| `poi/password_password_cryptoapi.doc` | `test-data/document/` | `f2d0dc59ad7ec235` | Encrypted document, RC4 CryptoAPI. Password is `password`. | `poi-integration-exceptions.csv` | Dump: `fEncrypted` is true. Only the first 68 bytes are read. |
+
+## What is not covered yet
+
+- No file here has a tracked formatting change (property revision), or a deleted paragraph mark. Those need more samples from `sw/qa/extras/ooxmlexport/data/` (DOCX only) or an older `.doc` source.
+- No file has been checked for the revision-mark sprms (0x0800, 0x0801) directly. The dump tool does not parse sprms yet, so the revision result above comes from LibreOffice's output.
+- The author table (`fcSttbfRMark`) is not read by the tool yet.
+- No `.xls` or `.ppt` file is in this set. Those are in the next step.

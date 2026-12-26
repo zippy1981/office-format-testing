@@ -123,6 +123,44 @@ namespace OfficeDump.Tests
             Assert.Contains(report.Entries, e => e.Name == "WordDocument");
         }
 
+        /// <summary>An encrypted file does not expose FIB fields past byte 68 (2.2.6).</summary>
+        [Fact]
+        public void DoesNotReadCountsPastPlainPrefixWhenEncrypted()
+        {
+            var data = BuildFib(ccpText: 38);
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x0A), 1 << 8);
+
+            var (fib, error) = FibReader.Read(data);
+
+            Assert.Null(error);
+            Assert.NotNull(fib);
+            Assert.True(fib!.FEncrypted);
+            Assert.Null(fib.CcpText);
+            Assert.Null(fib.CswNew);
+            Assert.Contains(fib.Notes, n => n.Contains("only the first 68 bytes", StringComparison.Ordinal));
+        }
+
+        /// <summary>A file that is not a compound file is reported, not thrown.</summary>
+        [Fact]
+        public void ReportsDamagedCompoundFileInsteadOfThrowing()
+        {
+            var path = Path.Combine(Path.GetTempPath(), $"officedump-{Guid.NewGuid():N}.doc");
+            try
+            {
+                File.WriteAllBytes(path, new byte[] { 0xFF, 0x20, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04 });
+
+                var report = OleDumper.Dump(path);
+
+                Assert.NotNull(report.Error);
+                Assert.Contains("not a readable compound file", report.Error, StringComparison.Ordinal);
+                Assert.Null(report.Fib);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
         // Builds a minimal WordDocument prefix with the fields FibReader reads.
         // Layout per MS-DOC 2.5.1: base at 0, csw at 32, FibRgLw97 at 64,
         // cbRgFcLcb at 152, FibRgFcLcb blob at 154, cswNew after the blob.
