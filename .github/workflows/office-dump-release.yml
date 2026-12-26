@@ -1,7 +1,9 @@
 name: OfficeDump release
 
 # Runs when a tag such as tool-v0.1.0 is pushed. Packs the tool, attaches the
-# .nupkg to a GitHub release, and pushes it to NuGet when NUGET_API_KEY is set.
+# .nupkg to a GitHub release, and pushes it to NuGet with Trusted Publishing
+# (a short-lived key from GitHub's OIDC token, no stored secret). The NuGet steps
+# run only when the NUGET_USER repository variable is set; see docs/release.md.
 on:
   push:
     tags:
@@ -9,13 +11,12 @@ on:
 
 permissions:
   contents: write
+  id-token: write # needed for NuGet Trusted Publishing (NuGet/login)
 
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,6 +42,14 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --title "OfficeDump ${GITHUB_REF_NAME#tool-v}" --generate-notes || \
           gh release upload "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --clobber
+      - name: NuGet login (OIDC to a short-lived API key)
+        if: ${{ vars.NUGET_USER != '' }}
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
+        with:
+          user: ${{ vars.NUGET_USER }}
       - name: Push to NuGet
-        if: ${{ env.NUGET_API_KEY != '' }}
+        if: ${{ vars.NUGET_USER != '' }}
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push artifacts/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
