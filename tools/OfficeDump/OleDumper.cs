@@ -14,8 +14,9 @@ namespace OfficeDump
     {
         /// <summary>Dumps one file.</summary>
         /// <param name="path">The path of the .doc file.</param>
+        /// <param name="mode">Whether the body is written plain or as annotated segments.</param>
         /// <returns>The report, which carries an error when the file is not a Word Binary File.</returns>
-        public static Report Dump(string path)
+        public static Report Dump(string path, BodyMode mode = BodyMode.Plain)
         {
             ArgumentNullException.ThrowIfNull(path);
 
@@ -82,6 +83,12 @@ namespace OfficeDump
                     report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
                     report.Comments.AddRange(CommentReader.Read(data, table, fib));
                     report.Body = ReadBody(data, table, fib);
+                    if (mode == BodyMode.Annotated && report.Body is not null)
+                    {
+                        // The segments replace the plain body, so the dump holds one or the other.
+                        report.AnnotatedBody = BodySegmenter.Build(report.Body, report.Revisions, report.Comments);
+                        report.Body = null;
+                    }
                 }
             }
             catch (Exception ex) when (ex is FileFormatException or InvalidDataException or IOException or ArgumentException)

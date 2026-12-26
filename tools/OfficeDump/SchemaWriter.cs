@@ -14,6 +14,9 @@ namespace OfficeDump
     {
         private const string SchemaId = "https://github.com/zippy1981/office-format-testing/tools/OfficeDump/dump.schema.json";
 
+        // The two forms of the body. A dump carries at most one of them.
+        private static readonly string[] BodyKeys = { "body", "annotatedBody" };
+
         // Keys the dump always writes, because their values are never null.
         private static readonly string[] RequiredReportKeys =
         {
@@ -42,6 +45,9 @@ namespace OfficeDump
                         obj["title"] = "OfficeDump report";
                         obj["description"] = "The output of office-dump for one file. Generated from the model; see PLT-0006.";
                         obj["required"] = JsonSerializer.SerializeToNode(RequiredReportKeys);
+
+                        // The body is one form or the other: plain (body) or annotated (annotatedBody), never both.
+                        obj["not"] = new JsonObject { ["required"] = JsonSerializer.SerializeToNode(BodyKeys) };
                     }
 
                     return node;

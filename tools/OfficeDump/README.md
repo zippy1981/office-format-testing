@@ -39,6 +39,14 @@ office-dump import dump.xml     # reads .json, .xml, .yaml or .yml, prints JSON
 
 The importer reads a dump back into the same model and prints it as JSON, so a dump in one format can be compared with a dump in another. The exit code is 1 when the dump is malformed.
 
+## Annotated body
+
+```bash
+office-dump --body annotated document.doc
+```
+
+By default the dump writes `body`, the main text as one string. With `--body annotated` it writes `annotatedBody` instead: the same text as a list of segments, each with a `kind` (`text`, `insertion`, `deletion`, or `commentAnchor`). Revision segments carry `author` and `date`, and a comment anchor carries `commentIndex` into `comments`. Joined in order, the segments give the plain body. A dump carries one form or the other (ADR PLT-0007).
+
 ## JSON Schema
 
 ```bash
