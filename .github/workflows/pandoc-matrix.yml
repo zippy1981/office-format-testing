@@ -29,10 +29,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Install LibreOffice and pandoc
+      - name: Install LibreOffice, pandoc and antiword
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress pandoc
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress pandoc antiword
           pandoc --version | head -1
           soffice --version
       - name: Run the matrix
