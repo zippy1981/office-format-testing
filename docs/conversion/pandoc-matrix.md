@@ -1,7 +1,7 @@
 # Pandoc matrix (Phase 3)
 
 **Date:** 2026-12-26
-**Tool:** `scripts/pandoc_matrix.py`. **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
+**Tool:** `scripts/pandoc_matrix.py` (`--nightly` runs pandoc's nightly build, installed by `scripts/install-pandoc-nightly.sh`; see `README.md`). **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
 **Output:** `artifacts/pandoc/` (gitignored): `matrix.tsv`, and per file the LibreOffice DOCX, ODT and text, pandoc's span counts, and the round-trip DOCX.
 **Check:** the script exits with 1 on any difference that is not in its known-difference tables in `scripts/matrix-config.toml`. The CI job runs it, so a new difference fails CI.
 
@@ -82,6 +82,21 @@ The ODT text similarity is 0.9964 on MarkAuthorsTable, 0.9985 on FloatingPicture
 
 The text checks use pinned values (`[text_similarity]`) for these files: a value that moves fails the check. The pinned values are for pandoc 3.1.3's DOCX and ODT paths. They are not yet set for the `.doc` stage.
 
+## Findings from the pandoc nightly
+
+First run of the `.doc` stage, with `3.15-nightly-2026-12-27` in an Ubuntu 26.04 container (LibreOffice 26.2.7.3, as on CI). The run checked 72 files and reported 44 unexpected differences. They are not pinned yet:
+
+- **`.doc` text against LibreOffice's text, below 0.98 (22 files).** Several values equal the DOCX-route values on CI, for example `images` 0.8613, `symbols` 0.9291, `tables` 0.9266 and `textbox` 0.7674. So the `.doc` reader and the DOCX route read the same text.
+- **ODT values that differ from their pins (8 files).** The ODT path also runs through pandoc, so the newer pandoc changes them, for example `mailmerge` (1.0 against a pin of 0.5) and `tables` (1.0 against 0.9074).
+- **Revisions and comments that the `.doc` reader reads differently from the DOCX reference:**
+  - `poi/MarkAuthorsTable`: 8 insertions against 9, 5 deletions against 4, and 3 comment ranges against 0.
+  - `tika/testControlCharacters`: 0 deletions against 3.
+  - `tika/testWORD_2006ml`: 3 insertions against 4.
+  - `tika/testWORD_numbered_list`: 1 comment range against 0.
+  - `libreoffice/comments-nested`: 3 comment ranges against 2.
+
+The causes are not analysed. Pinning these to a nightly build would tie the matrix to one commit that will change, so the pins are waiting for a decision.
+
 ## Known differences in the check
 
 - `[deletions]`: MarkAuthorsTable (5 in the DOCX, 4 in pandoc); testControlCharacters (6, 3) and testWORD_2006ml (15, 12). The last two are not analysed yet.
@@ -109,7 +124,7 @@ Console output: `ok` is green, `FAIL` is red, a skipped file and its reason are 
 
 ## Not yet covered
 
-- **The `.doc` stage has not run against pandoc's reader.** The pandoc on this machine (3.1.3) has no `doc` reader. The reader landed on pandoc's `main` on 2026-12-26 (commits `c1d26c0a83`, `cff7ff2692`). The first nightly build that includes those commits is the one that runs on 2026-12-27 at 07:54 UTC (the nightly on 2026-12-26 ran before the commits). Once that build is downloaded, run `PANDOC_BIN=<nightly pandoc> python3 scripts/pandoc_matrix.py`. Expect new `.doc` pins and findings: none of the `.doc` numbers is known yet.
+- **The `.doc` stage has run against pandoc's reader only once, by hand.** The pandoc in the dev container (3.1.3) and on CI (3.7.0.2) has no `doc` reader. The first nightly with it is `3.15-nightly-2026-12-27` (jgm/pandoc run 52077860604, commit `07c12f1`). A full matrix run with it, in an Ubuntu 26.04 container, reports 44 unexpected differences across the 72 files, and none of the `.doc` numbers is pinned yet. The run's findings are in "Findings from the pandoc nightly". Run the matrix with `--nightly` (see `README.md`); `.github/workflows/pandoc-matrix-nightly.yml` runs it every day.
 - The stage was exercised with a test shim (`artifacts/pandoc-shim/pandoc`, not committed). The shim converts each `.doc` through LibreOffice and runs the real pandoc on the DOCX. It shows that the stage's commands, fields and checks work. Its numbers are LibreOffice's, not pandoc's, so they are not evidence about pandoc's reader. The shim run gives four unexpected `.doc` text differences: the same four as the DOCX path (`all`, `notes`, `symbols`, `word95-lists`).
 
 - The antiword pins at the observed values were not analysed one by one. A change in any of them fails the check, so a change is seen; the cause of the observed value is not known for most of them.

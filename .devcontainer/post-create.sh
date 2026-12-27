@@ -14,6 +14,11 @@ pip install --user pre-commit
 export PATH="$HOME/.local/bin:$PATH"
 pre-commit install
 
+# The pandoc nightly, for `scripts/pandoc_matrix.py --nightly`. It is skipped without a GitHub token, and it needs
+# glibc 2.43, which this container does not have (see README.md for running it).
+"$(dirname "$0")/../scripts/install-pandoc-nightly.sh" \
+  || echo "warning: the pandoc nightly was not installed; run scripts/install-pandoc-nightly.sh later"
+
 echo "Tool versions:"
 soffice --version || true
 pandoc --version | head -1
