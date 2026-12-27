@@ -7,8 +7,8 @@
 # to set one and exits 0, so that the dev container still builds.
 #
 # The binary is built by pandoc's CI from upstream source. It is a tool, not a corpus file, and it is only run here for
-# `--version`. It needs glibc 2.43 or later. The dev container (Ubuntu 24.04, glibc 2.39) cannot run it, and the
-# matrix's nightly run uses an ubuntu:26.04 container (see README.md).
+# `--version`. It needs glibc 2.43 or later, which Ubuntu 26.04 has (the dev container and ubuntu-latest runners).
+# An older system gets a warning at the end of the install (see README.md).
 set -euo pipefail
 
 DEST="${PANDOC_NIGHTLY_DEST:-/usr/local/bin/pandoc-nightly}"

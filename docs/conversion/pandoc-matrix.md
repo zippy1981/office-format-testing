@@ -1,7 +1,7 @@
 # Pandoc matrix (Phase 3)
 
 **Date:** 2026-12-26
-**Tool:** `scripts/pandoc_matrix.py` (`--nightly` runs pandoc's nightly build, installed by `scripts/install-pandoc-nightly.sh`; see `README.md`). **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
+**Tool:** `scripts/pandoc_matrix.py` (`--nightly` runs pandoc's nightly build, installed by `scripts/install-pandoc-nightly.sh`; see `README.md`). **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container is Ubuntu 26.04 and has the same versions, so the matrix passes there too (72 files, 0 unexpected differences). Before the switch to Ubuntu 26.04, the container had pandoc 3.1.3 and LibreOffice 24.2.7.2, and gave different values for 12 files.
 **Output:** `artifacts/pandoc/` (gitignored): `matrix.tsv`, and per file the LibreOffice DOCX, ODT and text, pandoc's span counts, and the round-trip DOCX.
 **Check:** the script exits with 1 on any difference that is not in its known-difference tables in `scripts/matrix-config.toml`. The CI job runs it, so a new difference fails CI.
 
@@ -124,7 +124,7 @@ Console output: `ok` is green, `FAIL` is red, a skipped file and its reason are 
 
 ## Not yet covered
 
-- **The `.doc` stage has run against pandoc's reader only once, by hand.** The pandoc in the dev container (3.1.3) and on CI (3.7.0.2) has no `doc` reader. The first nightly with it is `3.15-nightly-2026-12-27` (jgm/pandoc run 52077860604, commit `07c12f1`). A full matrix run with it, in an Ubuntu 26.04 container, reports 44 unexpected differences across the 72 files, and none of the `.doc` numbers is pinned yet. The run's findings are in "Findings from the pandoc nightly". Run the matrix with `--nightly` (see `README.md`); `.github/workflows/pandoc-matrix-nightly.yml` runs it every day.
+- **The `.doc` stage has run against pandoc's reader only once, by hand.** The pandoc distribution packages (3.7.0.2 on CI and in the dev container) have no `doc` reader. The first nightly with it is `3.15-nightly-2026-12-27` (jgm/pandoc run 52077860604, commit `07c12f1`). A full matrix run with it, in an Ubuntu 26.04 container, reports 44 unexpected differences across the 72 files, and none of the `.doc` numbers is pinned yet. The run's findings are in "Findings from the pandoc nightly". Run the matrix with `--nightly` (see `README.md`); `.github/workflows/pandoc-matrix-nightly.yml` runs it every day.
 - The stage was exercised with a test shim (`artifacts/pandoc-shim/pandoc`, not committed). The shim converts each `.doc` through LibreOffice and runs the real pandoc on the DOCX. It shows that the stage's commands, fields and checks work. Its numbers are LibreOffice's, not pandoc's, so they are not evidence about pandoc's reader. The shim run gives four unexpected `.doc` text differences: the same four as the DOCX path (`all`, `notes`, `symbols`, `word95-lists`).
 
 - The antiword pins at the observed values were not analysed one by one. A change in any of them fails the check, so a change is seen; the cause of the observed value is not known for most of them.

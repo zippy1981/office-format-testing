@@ -23,34 +23,22 @@ pre-commit run --all-files
 
 The pins and the known differences are CI's values. CI runs the matrix with pandoc 3.7.0.2 and LibreOffice 26.2.7.3, so that is the environment whose result counts. Other versions give different values for some files.
 
-**Option 1: the distribution's pandoc.** In the dev container or on a machine with the same tools:
+**Option 1: the distribution's pandoc.** In the dev container, which has the same pandoc and LibreOffice versions as CI (Ubuntu 26.04: pandoc 3.7.0.2, LibreOffice 26.2.7.3):
 
 ```bash
 python3 scripts/pandoc_matrix.py
 ```
 
-The dev container's pandoc (3.1.3) gives different values for some files, so this run can report differences that CI does not. Read the `FAIL` lines against the reasons in `scripts/pandoc_matrix.py`.
+Expect `checked 72 files, 0 unexpected differences`. Any `FAIL` line is a difference from CI's values: read it against the reasons in `scripts/pandoc_matrix.py`.
 
-**Option 2: pandoc's nightly.** This build has the `.doc` reader that the matrix's `.doc` stage tests. Install it first (it needs a GitHub token, see below):
+**Option 2: pandoc's nightly.** This build has the `.doc` reader that the matrix's `.doc` stage tests. Install it first (it needs a GitHub token, see below), then run the matrix with `--nightly`:
 
 ```bash
 scripts/install-pandoc-nightly.sh
 python3 scripts/pandoc_matrix.py --nightly
 ```
 
-The nightly needs glibc 2.43. The dev container (Ubuntu 24.04) does not have it, so run the nightly in an Ubuntu 26.04 container, with the repository mounted:
-
-```bash
-GH_TOKEN="$(gh auth token)"   # run this on the host, where gh is logged in
-docker run --rm --user root \
-  -v "$PWD/scripts:/w/scripts:ro,z" -v "$PWD/corpus:/w/corpus:ro,z" -v "$PWD/artifacts:/w/artifacts:z" \
-  -e GH_TOKEN="$GH_TOKEN" -e PANDOC_NIGHTLY_DEST=/usr/local/bin/pandoc-nightly -w /w \
-  ubuntu:26.04 bash -c 'apt-get update -qq && \
-    apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress antiword python3 ca-certificates curl >/dev/null && \
-    scripts/install-pandoc-nightly.sh && python3 scripts/pandoc_matrix.py --nightly'
-```
-
-The `z` option relabels the mounted folders on hosts with SELinux (Fedora, RHEL); it is harmless elsewhere. The first run downloads the LibreOffice packages, which takes several minutes.
+The nightly needs glibc 2.43, which the dev container has (Ubuntu 26.04). The run reports the nightly's differences, which are not pinned yet (see `docs/conversion/pandoc-matrix.md`).
 
 CI runs the same thing every night (`.github/workflows/pandoc-matrix-nightly.yml`). The main matrix workflow (`.github/workflows/pandoc-matrix.yml`) runs its nightly job, in place of the default job, when the repository variable `PANDOC_NIGHTLY` is `true`.
 
