@@ -65,14 +65,22 @@ KNOWN_TEXT_SIMILARITY = {
         "reason": "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks.",
     },
     "pandoc/symbols.doc": {
-        "docx": 0.952,
+        "docx": 0.9291,
         "reason": "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text "
-                  "shows the font codes (abgd).",
+                  "shows the font codes (abgd). " + CI,
+    },
+    "pandoc/images.doc": {
+        "docx": 0.8613,
+        "reason": "Images: " + CI,
+    },
+    "pandoc/textbox.doc": {
+        "docx": 0.7674,
+        "reason": "Text boxes: " + CI,
     },
     "pandoc/tables.doc": {
-        "odt": 0.9074,
+        "odt": 0.9074, "docx": 0.9266,
         "reason": "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader "
-                  "keeps them.",
+                  "keeps them. The DOCX value: " + CI,
     },
     "pandoc/word95-lists.doc": {
         "docx": 0.8755, "odt": 0.8755,
