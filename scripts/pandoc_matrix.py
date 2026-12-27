@@ -53,6 +53,9 @@ KNOWN_ODT_NO_TRACKING = {"poi/MarkAuthorsTable.doc", "pandoc/changes.doc"}
 #   Text similarity that is below TEXT_THRESHOLD, pinned to four decimals per path ("docx", "odt", "doc"). A value that
 #   moves fails the check, so a change in one of these files is seen. The reasons are written where the difference is
 #   known; the others are listed as not yet explained.
+# Reason shared by the pins recorded from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3).
+CI = ("The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions "
+      "(pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed.")
 KNOWN_TEXT_SIMILARITY = {
     "libreoffice/mailmerge.doc": {"odt": 0.5, "reason": "L7: LibreOffice's ODT export loses the merge-field text."},
     "pandoc/all.doc": {
