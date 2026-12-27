@@ -158,7 +158,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "abiword/fields.doc": {
-        "odt": 0.9239, "antiword": 0.8823,
+        "odt": 0.9239, "antiword": 0.8817,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),
@@ -183,7 +183,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "tika/testWORD_2006ml.doc": {
-        "docx": 0.9496, "odt": 0.8719, "antiword": 0.8842,
+        "docx": 0.8707, "odt": 0.8719, "antiword": 0.8842,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),
@@ -201,7 +201,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "tika/testWORD_numbered_list.doc": {
-        "docx": 0.8683, "odt": 0.9167, "antiword": 0.8602,
+        "docx": 0.8582, "odt": 0.915, "antiword": 0.8602,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),
@@ -213,7 +213,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "tika/testWORD_various.doc": {
-        "docx": 0.957, "odt": 0.9497, "antiword": 0.9116,
+        "docx": 0.9425, "odt": 0.9497, "antiword": 0.9116,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),

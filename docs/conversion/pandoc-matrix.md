@@ -1,7 +1,7 @@
 # Pandoc matrix (Phase 3)
 
 **Date:** 2026-12-26
-**Tool:** `scripts/pandoc_matrix.py`, run in the dev container (pandoc 3.1.3, LibreOffice 24.2.7.2) and in CI (`.github/workflows/pandoc-matrix.yml`, which installs the distribution's LibreOffice and pandoc).
+**Tool:** `scripts/pandoc_matrix.py`. **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
 **Output:** `artifacts/pandoc/` (gitignored): `matrix.tsv`, and per file the LibreOffice DOCX, ODT and text, pandoc's span counts, and the round-trip DOCX.
 **Check:** the script exits with 1 on any difference that is not in its known-difference tables. The CI job runs it, so a new difference fails CI.
 
