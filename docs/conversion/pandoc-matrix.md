@@ -3,7 +3,7 @@
 **Date:** 2026-12-26
 **Tool:** `scripts/pandoc_matrix.py`. **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
 **Output:** `artifacts/pandoc/` (gitignored): `matrix.tsv`, and per file the LibreOffice DOCX, ODT and text, pandoc's span counts, and the round-trip DOCX.
-**Check:** the script exits with 1 on any difference that is not in its known-difference tables. The CI job runs it, so a new difference fails CI.
+**Check:** the script exits with 1 on any difference that is not in its known-difference tables in `scripts/matrix-config.toml`. The CI job runs it, so a new difference fails CI.
 
 ## What is run
 
@@ -26,7 +26,7 @@ Pandoc and LibreOffice are both baselines. A difference is a finding to record, 
 ### Antiword path
 
 1. Antiword 0.37 (`antiword -m UTF-8.txt`) reads each `.doc` directly, with no LibreOffice step. Its output is compared with LibreOffice's text, and with pandoc's plain text, as in step 4 of the DOCX path. Antiword's `[pic]` picture markers are removed first, since LibreOffice's text has none.
-2. A file antiword refuses is recorded with its error and listed in `KNOWN_ANTIWORD_ERRORS` with the reason. An exit of 0 with no text is a result, not an error.
+2. A file antiword refuses is recorded with its error and listed in `[antiword_errors]` with the reason. An exit of 0 with no text is a result, not an error.
 
 Antiword is a third baseline (GPL-2.0). It reads Word 97 and later well, and it does not read Word 6.0/95 files (its own message says the text stream is too small).
 
@@ -80,18 +80,32 @@ The ODT text similarity is 0.9964 on MarkAuthorsTable, 0.9985 on FloatingPicture
 - **Outline numbering** (`word95-lists.doc`, a Word 6.0/95 file): LibreOffice prints a sub-list as 4.1 to 4.5, pandoc as 1 to 3 under item 2. Which is correct is not decided.
 - The dump does not read the Word 6.0/95 file: `wIdent` 0xA5DC, not the Word 97 0xA5EC. The file is still useful as a case for the dump.
 
-The text checks use pinned values (`KNOWN_TEXT_SIMILARITY`) for these files: a value that moves fails the check. The pinned values are for pandoc 3.1.3's DOCX and ODT paths. They are not yet set for the `.doc` stage.
+The text checks use pinned values (`[text_similarity]`) for these files: a value that moves fails the check. The pinned values are for pandoc 3.1.3's DOCX and ODT paths. They are not yet set for the `.doc` stage.
 
 ## Known differences in the check
 
-- `KNOWN_DELETION_DIFFERENCES`: MarkAuthorsTable (5 in the DOCX, 4 in pandoc); testControlCharacters (6, 3) and testWORD_2006ml (15, 12). The last two are not analysed yet.
-- `KNOWN_POINT_COMMENTS`: MarkAuthorsTable (3), comments-nested (1) and testWORD_numbered_list (1). The last is not analysed yet.
-- `KNOWN_ODT_NO_TRACKING`: MarkAuthorsTable and changes, and testControlCharacters, testWORD_2006ml and testWORD_features. A file with ODT changes that pandoc reads as none must be listed here; the check fails if pandoc later reads its changes, so the list is kept current.
-- `KNOWN_ROUNDTRIP`: MarkAuthorsTable's round trip gives 8 insertions and 4 deletions. testControlCharacters and testWORD_2006ml also lose revisions in the round trip; not analysed yet.
-- `KNOWN_ANTIWORD_ERRORS`: the three encrypted files (antiword does not decrypt), `libreoffice/redline-1.doc` (LibreOffice also fails), two files whose stream name is in another case (`worddocument`, `WORDDOCUMENT`), the Word 6.0 file `testWORD6`, and six files antiword reports as having a text stream that is too small (the Word 97 files changes, images, symbols, textbox, test and testWORD_tabular_symbol). The dump reads the Word 97 ones; the antiword cause is not investigated.
-- `KNOWN_TEXT_SIMILARITY`: a pinned value per file and path (`docx`, `odt`, `doc`, `antiword`). The pins written in the last run are at the observed value, with the cause not analysed unless the reason says so. Examples with a known cause: `abiword/long_footnote` (LibreOffice's text omits the footnote body) and `libreoffice/mailmerge` (L7). `tika/testWORD_phonetic` is 0.0 on every path: the DOCX and ODT text from pandoc share no characters with LibreOffice's Japanese text, and this is not analysed.
+- `[deletions]`: MarkAuthorsTable (5 in the DOCX, 4 in pandoc); testControlCharacters (6, 3) and testWORD_2006ml (15, 12). The last two are not analysed yet.
+- `[point_comments]`: MarkAuthorsTable (3), comments-nested (1) and testWORD_numbered_list (1). The last is not analysed yet.
+- `[odt] no_tracking`: MarkAuthorsTable and changes, and testControlCharacters, testWORD_2006ml and testWORD_features. A file with ODT changes that pandoc reads as none must be listed here; the check fails if pandoc later reads its changes, so the list is kept current.
+- `[roundtrip]`: MarkAuthorsTable's round trip gives 8 insertions and 4 deletions. testControlCharacters and testWORD_2006ml also lose revisions in the round trip; not analysed yet.
+- `[antiword_errors]`: the three encrypted files (antiword does not decrypt), `libreoffice/redline-1.doc` (LibreOffice also fails), two files whose stream name is in another case (`worddocument`, `WORDDOCUMENT`), the Word 6.0 file `testWORD6`, and six files antiword reports as having a text stream that is too small (the Word 97 files changes, images, symbols, textbox, test and testWORD_tabular_symbol). The dump reads the Word 97 ones; the antiword cause is not investigated.
+- `[text_similarity]`: a pinned value per file and path (`docx`, `odt`, `doc`, `antiword`). The pins written in the last run are at the observed value, with the cause not analysed unless the reason says so. Examples with a known cause: `abiword/long_footnote` (LibreOffice's text omits the footnote body) and `libreoffice/mailmerge` (L7). `tika/testWORD_phonetic` is 0.0 on every path: the DOCX and ODT text from pandoc share no characters with LibreOffice's Japanese text, and this is not analysed.
 
 Everything else must match: insertions, deletions, comment ranges, point comments, text similarity (pinned, or at 0.98 or more), and the round trip as above.
+
+### Configuration
+
+The tolerances and errors above are in `scripts/matrix-config.toml`, which is checked in. Settings are merged in this order, and a later value replaces an earlier one with the same key:
+
+1. `scripts/matrix-config.toml` (checked in).
+2. `scripts/matrix-config.local.toml` (gitignored), or the file named by `PANDOC_MATRIX_LOCAL_CONFIG`.
+3. `PANDOC_MATRIX_CONFIG_TOML`, a TOML fragment in the environment.
+
+Some settings can be set directly, and these win over every file: `PANDOC_BIN`, `ANTIWORD_BIN`, `PANDOC_MATRIX_TEXT_THRESHOLD` and `PANDOC_MATRIX_TIMEOUT`. The run prints which files it read.
+
+Whether pandoc has a `.doc` reader is asked once per pandoc binary and kept in `artifacts/pandoc-cache.json`. The cache is keyed by the binary's path, size and modification time. Delete the file to ask again.
+
+Console output: `ok` is green, `FAIL` is red, a skipped file and its reason are yellow, and file names are in square brackets. Colour is off when output is not a terminal, or when `NO_COLOR` is set.
 
 ## Not yet covered
 

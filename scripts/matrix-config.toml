@@ -1,0 +1,176 @@
+# Known tolerances and errors for scripts/pandoc_matrix.py.
+#
+# This file is checked in. To change a value on one machine without committing it, put the same
+# table in scripts/matrix-config.local.toml (gitignored), or set PANDOC_MATRIX_CONFIG_TOML to a TOML
+# fragment. Values are merged in that order, and a later value replaces an earlier one with the same key.
+#
+# Keys are "<source folder>/<file name>", as the matrix prints them in brackets.
+# A difference that is not listed here fails the run.
+
+[settings]
+text_threshold = 0.98
+timeout = 300
+pandoc = "pandoc"
+antiword = "antiword"
+
+# Deletions pandoc reads differently from the DOCX: [DOCX count, pandoc count].
+[deletions]
+"poi/MarkAuthorsTable.doc" = [5, 4]
+"tika/testControlCharacters.doc" = [6, 3]
+"tika/testWORD_2006ml.doc" = [15, 12]
+
+# Comments with a reference but no range (pandoc only makes spans from ranges): the count.
+[point_comments]
+"poi/MarkAuthorsTable.doc" = 3
+"libreoffice/comments-nested.doc" = 1
+"tika/testWORD_numbered_list.doc" = 1
+
+# Round trip: the insertions and deletions pandoc's DOCX writer keeps, where they differ from the reference.
+[roundtrip]
+"poi/MarkAuthorsTable.doc" = { ins = 8, del = 4 }
+"tika/testControlCharacters.doc" = { del = 3 }
+"tika/testWORD_2006ml.doc" = { ins = 3, del = 12 }
+
+[odt]
+# ODT files whose changed regions pandoc's ODT reader does not read as tracked changes.
+no_tracking = [
+  "pandoc/changes.doc",
+  "poi/MarkAuthorsTable.doc",
+  "tika/testControlCharacters.doc",
+  "tika/testWORD_2006ml.doc",
+  "tika/testWORD_features.doc",
+]
+
+# Files antiword 0.37 refuses, with the reason.
+[antiword_errors]
+"poi/PasswordProtected.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
+"poi/password_password_cryptoapi.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
+"tika/testWORD_protected_passtika.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
+"libreoffice/redline-1.doc" = "LibreOffice also fails on this file (libreoffice-failed), and antiword says it is not a Word document."
+"tika/simple_lower_case.doc" = "The stream is named 'worddocument' in lower case. Antiword looks up the exact name 'WordDocument' and refuses the file. OpenMcdf finds the stream."
+"tika/simple_upper_case.doc" = "The stream is named 'WORDDOCUMENT' in upper case. Antiword looks up the exact name 'WordDocument' and refuses the file. OpenMcdf finds the stream."
+"tika/testWORD6.doc" = "Word 6.0 file (FIB wIdent 0xA5DC). Antiword reads the Word 97 layout and reports the text stream as too small. The dump reads it with Word6Reader (ADR PLT-0009)."
+"pandoc/changes.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+"pandoc/images.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+"pandoc/symbols.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+"pandoc/textbox.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+"tika/test.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+"tika/testWORD_tabular_symbol.doc" = "antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in antiword is not investigated"
+
+# Text similarity below the threshold, pinned to four decimals per path (docx, odt, doc, antiword).
+[text_similarity."libreoffice/mailmerge.doc"]
+odt = 0.5
+reason = "L7: LibreOffice's ODT export loses the merge-field text."
+
+[text_similarity."tika/testWORD_phonetic.doc"]
+docx = 0.0
+odt = 0.0
+antiword = 0.0
+reason = "The phonetic guide is an EQ field. LibreOffice's text has the characters 東京, and the DOCX and ODT plain text from pandoc share none with it. Not analysed yet."
+
+[text_similarity."pandoc/all.doc"]
+docx = 0.9353
+odt = 0.9107
+antiword = 0.9399
+reason = "Markup and glyphs are written differently: strikethrough as ~~, sub- and superscript as Unicode, footnote markers as [n], bullets as -. LibreOffice's text has plain text. The antiword value is pinned without analysis."
+
+[text_similarity."pandoc/notes.doc"]
+docx = 0.6257
+odt = 0.6062
+antiword = 0.615
+reason = "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks. The antiword value is pinned without analysis."
+
+[text_similarity."pandoc/symbols.doc"]
+docx = 0.9291
+reason = "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text shows the font codes (abgd). The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+
+[text_similarity."pandoc/images.doc"]
+docx = 0.8613
+reason = "Images: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+
+[text_similarity."pandoc/textbox.doc"]
+docx = 0.7674
+reason = "Text boxes: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+
+[text_similarity."pandoc/tables.doc"]
+docx = 0.9266
+odt = 0.9074
+antiword = 0.9219
+reason = "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader keeps them. The DOCX value: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed. The antiword value is pinned without analysis."
+
+[text_similarity."pandoc/word95-lists.doc"]
+docx = 0.8755
+odt = 0.8755
+antiword = 0.8755
+reason = "Outline numbers differ: LibreOffice prints the sub-list as 4.1 to 4.5, pandoc numbers it 1 to 3 and 1 to 2. Which is correct is not decided. The antiword value is pinned without analysis."
+
+[text_similarity."pandoc/changes.doc"]
+odt = 0.9308
+reason = "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_TRACKING)."
+
+[text_similarity."abiword/fields.doc"]
+odt = 0.9239
+antiword = 0.8817
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."abiword/long_footnote.doc"]
+docx = 0.0088
+odt = 0.0088
+antiword = 0.0088
+reason = "LibreOffice's text export omits the body of the long footnote: 12 characters against antiword's 3238. Pandoc's text matches antiword's exactly."
+
+[text_similarity."tika/testControlCharacters.doc"]
+odt = 0.3004
+antiword = 0.6428
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD.doc"]
+docx = 0.9549
+odt = 0.9663
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_2006ml.doc"]
+docx = 0.8707
+odt = 0.8719
+antiword = 0.8842
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_features.doc"]
+odt = 0.9781
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_listRestart.doc"]
+docx = 0.8061
+odt = 0.8061
+antiword = 0.8571
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_numbered_list.doc"]
+docx = 0.8582
+odt = 0.915
+antiword = 0.8602
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_override_list_numbering.doc"]
+docx = 0.8093
+odt = 0.8058
+antiword = 0.8272
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."tika/testWORD_various.doc"]
+docx = 0.9425
+odt = 0.9497
+antiword = 0.9116
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."libreoffice/commented-table.doc"]
+antiword = 0.9444
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."pandoc/fields.doc"]
+antiword = 0.7205
+reason = "Pinned at the observed value. The difference is not analysed yet."
+
+[text_similarity."pandoc/lists.doc"]
+antiword = 0.9638
+reason = "Pinned at the observed value. The difference is not analysed yet."

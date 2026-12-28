@@ -15,13 +15,13 @@
 #        compared with LibreOffice's DOCX, and its plain text with LibreOffice's text.
 #
 # Pandoc and LibreOffice are both baselines. check() fails the run on any difference that is not listed in the
-# known-difference tables below, each with its reason. PANDOC_BIN selects the pandoc binary (default: pandoc).
+# known differences in scripts/matrix-config.toml, each with its reason. PANDOC_BIN selects the pandoc binary (default: pandoc).
+# Settings and overrides are described in matrix_common.py.
 # Outputs go to artifacts/pandoc (gitignored). Corpus files are only passed to soffice and pandoc as data.
 
 import csv
 import difflib
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -30,213 +30,27 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+from matrix_common import (
+    ROOT, fail_line, load_config, ok_line, paint, scalar, skip_line, GREEN, RED,
+)
+
+CFG, CONFIG_SOURCES = load_config()
 CORPUS = ROOT / "corpus" / "files"
 OUT = ROOT / "artifacts" / "pandoc"
-TIMEOUT = 300
-PANDOC = os.environ.get("PANDOC_BIN", "pandoc")
-ANTIWORD = os.environ.get("ANTIWORD_BIN", "antiword")
+CACHE = ROOT / "artifacts" / "pandoc-cache.json"
 SPAN_CLASSES = ("insertion", "deletion", "paragraph-insertion", "paragraph-deletion", "comment-start")
-TEXT_THRESHOLD = 0.98
 
-# Known differences, each with its reason. Keys are "<source folder>/<file name>". A difference not listed fails.
-#   Deletions: MarkAuthorsTable has 5 w:del. Pandoc reports 4 spans. The "i" and "le" deletions were already one run in
-#   LibreOffice's DOCX (L6, issue #21). The fifth is a single-space deletion by BSanders, which pandoc does not report
-#   (inferred by elimination).
-#   Deletions in LibreOffice's DOCX that pandoc does not read (not analysed yet): (DOCX count, pandoc count).
-KNOWN_DELETION_DIFFERENCES = {
-    "poi/MarkAuthorsTable.doc": (5, 4),
-    "tika/testControlCharacters.doc": (6, 3),
-    "tika/testWORD_2006ml.doc": (15, 12),
-}
-#   Point comments: comments with a reference but no range. Pandoc only makes spans from ranges, so these are not read.
-KNOWN_POINT_COMMENTS = {
-    "poi/MarkAuthorsTable.doc": 3,
-    "libreoffice/comments-nested.doc": 1,
-    "tika/testWORD_numbered_list.doc": 1,  # not analysed yet
-}
-#   Round trip: pandoc's DOCX writer drops the paragraph-mark insertion and merges the adjacent deletions.
-KNOWN_ROUNDTRIP = {
-    "poi/MarkAuthorsTable.doc": {"ins": 8, "del": 4},
-    "tika/testControlCharacters.doc": {"del": 3},  # the DOCX writer drops deletions (not analysed yet)
-    "tika/testWORD_2006ml.doc": {"ins": 3, "del": 12},  # the DOCX writer drops an insertion and deletions (not analysed yet)
-}
-#   ODT files with changed regions that pandoc's ODT reader does not read as tracked changes. Its ODT reader reads no
-#   insertion or deletion marks, and drops the text of a tracked deletion (changes.doc).
-KNOWN_ODT_NO_TRACKING = {
-    "poi/MarkAuthorsTable.doc", "pandoc/changes.doc",
-    "tika/testControlCharacters.doc", "tika/testWORD_2006ml.doc", "tika/testWORD_features.doc",
-}
-#   Text similarity that is below TEXT_THRESHOLD, pinned to four decimals per path ("docx", "odt", "doc"). A value that
-#   moves fails the check, so a change in one of these files is seen. The reasons are written where the difference is
-#   known; the others are listed as not yet explained.
-# Reason shared by the pins recorded from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3).
-CI = ("The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions "
-      "(pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed.")
-#   Files antiword 0.37 refuses, with the reason. The dump reads the Word 97 files among them (FIB wIdent 0xA5EC), so a
-#   refusal is antiword's limit and not a bad file. The reason is written where it is known.
-ENCRYPTED = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
-TOO_SMALL = ("antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in "
-             "antiword is not investigated")
-KNOWN_ANTIWORD_ERRORS: dict[str, str] = {
-    "poi/PasswordProtected.doc": ENCRYPTED,
-    "poi/password_password_cryptoapi.doc": ENCRYPTED,
-    "tika/testWORD_protected_passtika.doc": ENCRYPTED,
-    "libreoffice/redline-1.doc": "LibreOffice also fails on this file (libreoffice-failed), and antiword says it is not a "
-                                 "Word document.",
-    "tika/simple_lower_case.doc": "The stream is named 'worddocument' in lower case. Antiword looks up the exact name "
-                                  "'WordDocument' and refuses the file. OpenMcdf finds the stream.",
-    "tika/simple_upper_case.doc": "The stream is named 'WORDDOCUMENT' in upper case. Antiword looks up the exact name "
-                                  "'WordDocument' and refuses the file. OpenMcdf finds the stream.",
-    "tika/testWORD6.doc": "Word 6.0 file (FIB wIdent 0xA5DC). Antiword reads the Word 97 layout and reports the text stream "
-                          "as too small. The dump reads it with Word6Reader (ADR PLT-0009).",
-    "pandoc/changes.doc": TOO_SMALL,
-    "pandoc/images.doc": TOO_SMALL,
-    "pandoc/symbols.doc": TOO_SMALL,
-    "pandoc/textbox.doc": TOO_SMALL,
-    "tika/test.doc": TOO_SMALL,
-    "tika/testWORD_tabular_symbol.doc": TOO_SMALL,
-}
-KNOWN_TEXT_SIMILARITY = {
-    "libreoffice/mailmerge.doc": {
-        "odt": 0.5,
-        "reason": (
-            "L7: LibreOffice's ODT export loses the merge-field text."
-        ),
-    },
-    "tika/testWORD_phonetic.doc": {
-        "docx": 0.0, "odt": 0.0, "antiword": 0.0,
-        "reason": (
-            "The phonetic guide is an EQ field. LibreOffice's text has the characters 東京, and the DOCX and ODT "
-            "plain text from pandoc share none with it. Not analysed yet."
-        ),
-    },
-    "pandoc/all.doc": {
-        "docx": 0.9353, "odt": 0.9107, "antiword": 0.9399,
-        "reason": (
-            "Markup and glyphs are written differently: strikethrough as ~~, sub- and superscript as Unicode, "
-            "footnote markers as [n], bullets as -. LibreOffice's text has plain text. The antiword value is "
-            "pinned without analysis."
-        ),
-    },
-    "pandoc/notes.doc": {
-        "docx": 0.6257, "odt": 0.6062, "antiword": 0.615,
-        "reason": (
-            "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks. The "
-            "antiword value is pinned without analysis."
-        ),
-    },
-    "pandoc/symbols.doc": {
-        "docx": 0.9291,
-        "reason": "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text "
-                  "shows the font codes (abgd). " + CI,
-    },
-    "pandoc/images.doc": {
-        "docx": 0.8613,
-        "reason": "Images: " + CI,
-    },
-    "pandoc/textbox.doc": {
-        "docx": 0.7674,
-        "reason": "Text boxes: " + CI,
-    },
-    "pandoc/tables.doc": {
-        "odt": 0.9074, "docx": 0.9266, "antiword": 0.9219,
-        "reason": "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader "
-                  "keeps them. The DOCX value: " + CI + " The antiword value is pinned without analysis.",
-    },
-    "pandoc/word95-lists.doc": {
-        "docx": 0.8755, "odt": 0.8755, "antiword": 0.8755,
-        "reason": (
-            "Outline numbers differ: LibreOffice prints the sub-list as 4.1 to 4.5, pandoc numbers it 1 to 3 and "
-            "1 to 2. Which is correct is not decided. The antiword value is pinned without analysis."
-        ),
-    },
-    "pandoc/changes.doc": {
-        "odt": 0.9308,
-        "reason": (
-            "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_TRACKING)."
-        ),
-    },
-    "abiword/fields.doc": {
-        "odt": 0.9239, "antiword": 0.8817,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "abiword/long_footnote.doc": {
-        "docx": 0.0088, "odt": 0.0088, "antiword": 0.0088,
-        "reason": (
-            "LibreOffice's text export omits the body of the long footnote: 12 characters against antiword's "
-            "3238. Pandoc's text matches antiword's exactly."
-        ),
-    },
-    "tika/testControlCharacters.doc": {
-        "odt": 0.3004, "antiword": 0.6428,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD.doc": {
-        "docx": 0.9549, "odt": 0.9663,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_2006ml.doc": {
-        "docx": 0.8707, "odt": 0.8719, "antiword": 0.8842,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_features.doc": {
-        "odt": 0.9781,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_listRestart.doc": {
-        "docx": 0.8061, "odt": 0.8061, "antiword": 0.8571,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_numbered_list.doc": {
-        "docx": 0.8582, "odt": 0.915, "antiword": 0.8602,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_override_list_numbering.doc": {
-        "docx": 0.8093, "odt": 0.8058, "antiword": 0.8272,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "tika/testWORD_various.doc": {
-        "docx": 0.9425, "odt": 0.9497, "antiword": 0.9116,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "libreoffice/commented-table.doc": {
-        "antiword": 0.9444,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "pandoc/fields.doc": {
-        "antiword": 0.7205,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-    "pandoc/lists.doc": {
-        "antiword": 0.9638,
-        "reason": (
-            "Pinned at the observed value. The difference is not analysed yet."
-        ),
-    },
-}
+# Settings and known tolerances come from scripts/matrix-config.toml (see matrix_common.py for the layers).
+TIMEOUT = scalar(CFG, "timeout", "PANDOC_MATRIX_TIMEOUT", int)
+PANDOC = scalar(CFG, "pandoc", "PANDOC_BIN")
+ANTIWORD = scalar(CFG, "antiword", "ANTIWORD_BIN")
+TEXT_THRESHOLD = scalar(CFG, "text_threshold", "PANDOC_MATRIX_TEXT_THRESHOLD", float)
+KNOWN_DELETION_DIFFERENCES = {k: tuple(v) for k, v in CFG.get("deletions", {}).items()}
+KNOWN_POINT_COMMENTS = dict(CFG.get("point_comments", {}))
+KNOWN_ROUNDTRIP = {k: dict(v) for k, v in CFG.get("roundtrip", {}).items()}
+KNOWN_ODT_NO_TRACKING = set(CFG.get("odt", {}).get("no_tracking", []))
+KNOWN_ANTIWORD_ERRORS = dict(CFG.get("antiword_errors", {}))
+KNOWN_TEXT_SIMILARITY = {k: dict(v) for k, v in CFG.get("text_similarity", {}).items()}
 
 
 def run(cmd, **kwargs):
@@ -348,8 +162,25 @@ def antiword_text(src: Path) -> tuple[str | None, str | None]:
 
 
 def pandoc_has_doc_reader() -> bool:
+    """Asks the pandoc binary once. The answer is kept in artifacts/pandoc-cache.json, keyed by the binary's path,
+    size and modification time, so later runs with the same binary do not ask again."""
+    binary = shutil.which(PANDOC)
+    if binary is None:
+        return False
+    stat = Path(binary).stat()
+    key = f"{Path(binary).resolve()}|{stat.st_size}|{stat.st_mtime_ns}"
+    try:
+        cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    except (OSError, ValueError):
+        cache = {}
+    if key in cache:
+        return bool(cache[key])
     r = run([PANDOC, "--list-input-formats"])
-    return r.returncode == 0 and "doc" in r.stdout.split()
+    answer = r.returncode == 0 and "doc" in r.stdout.split()
+    cache[key] = answer
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(cache, indent=2), encoding="utf-8")
+    return answer
 
 
 def doc_stage(src: Path, work: Path, row: dict, reference: str) -> None:
@@ -386,15 +217,33 @@ def doc_stage(src: Path, work: Path, row: dict, reference: str) -> None:
     row["doc_status"] = "ok"
 
 
+def report(key: str, row: dict) -> None:
+    """One console line per file: OK with its similarity, or a yellow skip with the reason it was not compared."""
+    status = row["status"]
+    if status == "ok":
+        ok_line(key, f"text similarity {row['text_similarity']}")
+    elif status == "libreoffice-failed":
+        skip_line(key, "LibreOffice could not open the file, so it is not compared")
+    elif status == "pandoc-failed":
+        skip_line(key, f"pandoc could not read the file: {row.get('error', '')}")
+    else:
+        skip_line(key, status)
+
+
 def main() -> int:
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)
+    print(f"config: {' + '.join(CONFIG_SOURCES)}", flush=True)
     doc_reader = pandoc_has_doc_reader()
-    print(f"pandoc: {PANDOC}; .doc reader: {'yes' if doc_reader else 'no (the .doc stage is skipped)'}", flush=True)
+    if doc_reader:
+        ok_line("pandoc", f"{PANDOC} has a .doc reader")
+    else:
+        skip_line("pandoc", f"{PANDOC} has no .doc reader; the .doc stage is skipped")
     rows = []
     for src in sorted(CORPUS.rglob("*.doc")):
         name = f"{src.parent.name}__{src.stem}"
+        key = src.relative_to(CORPUS).as_posix()
         work = OUT / name
         work.mkdir()
         row = {"file": str(src.relative_to(ROOT))}
@@ -412,7 +261,7 @@ def main() -> int:
         if docx is None or txt is None or odt is None:
             row["status"] = "libreoffice-failed"
             rows.append(row)
-            print(name, row["status"], flush=True)
+            report(key, row)
             continue
 
         ref = docx_counts(docx)
@@ -426,7 +275,7 @@ def main() -> int:
             row["status"] = "pandoc-failed"
             row["error"] = str(err)[:120]
             rows.append(row)
-            print(name, row["status"], flush=True)
+            report(key, row)
             continue
         row.update({
             "pandoc_insertion": spans["insertion"],
@@ -441,7 +290,7 @@ def main() -> int:
         if plain is None:
             row["status"] = "pandoc-failed"
             rows.append(row)
-            print(name, row["status"], flush=True)
+            report(key, row)
             continue
         if aw_text is not None:
             row["aw_text_similarity"] = round(text_similarity(aw_text, reference), 4)
@@ -474,7 +323,7 @@ def main() -> int:
         row["status"] = "ok"
         (work / "pandoc-spans.json").write_text(json.dumps(spans, indent=2), encoding="utf-8")
         rows.append(row)
-        print(name, row["status"], row["text_similarity"], row.get("doc_status", ""), flush=True)
+        report(key, row)
 
     fields = ["file", "status", "error",
               "docx_ins", "pandoc_insertion", "pandoc_paragraph_insertion",
@@ -531,7 +380,7 @@ def check_doc(key: str, r: dict, failures: list) -> None:
 
 
 def check(rows: list) -> int:
-    """Fails on any difference from the reference that is not in the known-difference tables above."""
+    """Fails on any difference from the reference that is not in the known-difference tables in scripts/matrix-config.toml."""
     failures = []
     ok_rows = [r for r in rows if r.get("status") == "ok"]
     doc_checked = 0
@@ -556,7 +405,7 @@ def check(rows: list) -> int:
         if r["odt_changed"] > 0 and r["odt_pandoc_spans"] == 0 and key not in KNOWN_ODT_NO_TRACKING:
             failures.append(f"{key}: ODT has {r['odt_changed']} changed regions and pandoc reads none, not listed as known")
         if r["odt_changed"] > 0 and r["odt_pandoc_spans"] > 0 and key in KNOWN_ODT_NO_TRACKING:
-            failures.append(f"{key}: pandoc now reads tracked changes from the ODT; remove it from KNOWN_ODT_NO_TRACKING")
+            failures.append(f"{key}: pandoc now reads tracked changes from the ODT; remove it from [odt] no_tracking in scripts/matrix-config.toml")
         if "odt_text_similarity" in r:
             pinned_or_threshold(key, "odt", float(r["odt_text_similarity"]), "ODT", failures)
 
@@ -584,9 +433,11 @@ def check(rows: list) -> int:
             pinned_or_threshold(key_of(r), "antiword", float(r["aw_text_similarity"]), "antiword", failures)
 
     for line in failures:
-        print("FAIL", line)
+        file_key, _, message = line.partition(": ")
+        fail_line(file_key, message)
     doc_note = f"; .doc stage checked on {doc_checked} files" if doc_checked else "; .doc stage not run"
-    print(f"checked {len(ok_rows)} files, {len(failures)} unexpected differences{doc_note}")
+    summary = f"checked {len(ok_rows)} files, {len(failures)} unexpected differences{doc_note}"
+    print(paint(summary, RED if failures else GREEN), flush=True)
     return 1 if failures else 0
 
 
