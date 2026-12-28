@@ -11,7 +11,7 @@ namespace OfficeDump
     {
         private const string Usage =
             "usage:\n" +
-            "  office-dump [--format json|xml|yaml] [--body plain|annotated] <file>\n" +
+            "  office-dump [--format json|xml|yaml] [--body plain|annotated] [--headers-only] <file>\n" +
             "                                                     dump a Word, Excel, PowerPoint, or Publisher file\n" +
             "  office-dump import <dump.json|dump.xml|dump.yaml>  read a dump and print it as JSON\n" +
             "  office-dump mcp [--root <folder>]                  run a STDIO MCP server\n" +
@@ -42,6 +42,7 @@ namespace OfficeDump
 
             var format = DumpFormat.Json;
             var mode = BodyMode.Plain;
+            var headersOnly = false;
             string? file = null;
             for (var i = 0; i < args.Length; i++)
             {
@@ -54,6 +55,10 @@ namespace OfficeDump
                 {
                     mode = parsedMode;
                     i++;
+                }
+                else if (args[i] == "--headers-only")
+                {
+                    headersOnly = true;
                 }
                 else if (args[i].StartsWith("--", StringComparison.Ordinal) || file is not null)
                 {
@@ -72,7 +77,7 @@ namespace OfficeDump
                 return 2;
             }
 
-            var report = OleDumper.Dump(file, mode);
+            var report = OleDumper.Dump(file, mode, headersOnly);
             Console.WriteLine(DumpCodec.Write(report, format));
             return report.Error is null ? 0 : 1;
         }

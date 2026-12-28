@@ -42,6 +42,7 @@ The importer reads a dump back into the same model and prints it as JSON, so a d
 ## Annotated body
 
 ```bash
+office-dump --headers-only document.doc  # the structure and header fields only: no body, revisions or comments
 office-dump --body annotated document.doc
 ```
 

@@ -15,8 +15,10 @@ namespace OfficeDump
         /// <summary>Dumps one file.</summary>
         /// <param name="path">The path of the .doc file.</param>
         /// <param name="mode">Whether the body is written plain or as annotated segments.</param>
+        /// <param name="headersOnly">When true, only the file's structure and header fields are read: the entries, the FIB, the
+        /// Publisher version and the revision authors. The body, revisions and comments are not read.</param>
         /// <returns>The report, which carries an error when the file is not a Word Binary File.</returns>
-        public static Report Dump(string path, BodyMode mode = BodyMode.Plain)
+        public static Report Dump(string path, BodyMode mode = BodyMode.Plain, bool headersOnly = false)
         {
             ArgumentNullException.ThrowIfNull(path);
 
@@ -34,7 +36,11 @@ namespace OfficeDump
                     using var workbookStream = root.OpenStream("Workbook");
                     var workbook = new byte[workbookStream.Length];
                     workbookStream.ReadExactly(workbook, 0, workbook.Length);
-                    report.CellComments.AddRange(WorkbookReader.ReadComments(workbook, report.Notes));
+                    if (!headersOnly)
+                    {
+                        report.CellComments.AddRange(WorkbookReader.ReadComments(workbook, report.Notes));
+                    }
+
                     return report;
                 }
 
@@ -54,7 +60,11 @@ namespace OfficeDump
                     using var pptStream = root.OpenStream("PowerPoint Document");
                     var document = new byte[pptStream.Length];
                     pptStream.ReadExactly(document, 0, document.Length);
-                    report.SlideComments.AddRange(PptReader.ReadComments(document, report.Notes));
+                    if (!headersOnly)
+                    {
+                        report.SlideComments.AddRange(PptReader.ReadComments(document, report.Notes));
+                    }
+
                     return report;
                 }
 
@@ -87,14 +97,17 @@ namespace OfficeDump
                     var table = new byte[tableStream.Length];
                     tableStream.ReadExactly(table, 0, table.Length);
                     FibReader.ReadRevisionAuthors(data, table, fib);
-                    report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
-                    report.Comments.AddRange(CommentReader.Read(data, table, fib));
-                    report.Body = ReadBody(data, table, fib);
-                    if (mode == BodyMode.Annotated && report.Body is not null)
+                    if (!headersOnly)
                     {
-                        // The segments replace the plain body, so the dump holds one or the other.
-                        report.AnnotatedBody = BodySegmenter.Build(report.Body, report.Revisions, report.Comments);
-                        report.Body = null;
+                        report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
+                        report.Comments.AddRange(CommentReader.Read(data, table, fib));
+                        report.Body = ReadBody(data, table, fib);
+                        if (mode == BodyMode.Annotated && report.Body is not null)
+                        {
+                            // The segments replace the plain body, so the dump holds one or the other.
+                            report.AnnotatedBody = BodySegmenter.Build(report.Body, report.Revisions, report.Comments);
+                            report.Body = null;
+                        }
                     }
                 }
             }
