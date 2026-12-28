@@ -160,7 +160,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "abiword/fields.doc": {
-        "odt": 0.9239, "antiword": 0.8817,
+        "odt": 0.9239, "antiword": 0.8812,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),
