@@ -42,7 +42,7 @@ namespace OfficeDump
                 {
                     // A Publisher file (.pub). Its content is not parsed: no public format specification exists.
                     report.Format = "publisher";
-                    report.PublisherVersion = PublisherReader.ReadVersion(root);
+                    (report.PublisherVersionRaw, report.PublisherVersion) = PublisherReader.ReadVersion(root);
                     report.Notes.Add("Publisher content is not parsed: Microsoft publishes no Publisher format specification (docs/formats/ms-pub/README.md)");
                     return report;
                 }

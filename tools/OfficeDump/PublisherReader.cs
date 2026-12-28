@@ -17,30 +17,38 @@ namespace OfficeDump
     {
         private const string ContentsStream = "Contents";
 
-        /// <summary>Gets the Publisher version as a string, from the Contents header, or null when not recognised.</summary>
-        /// <param name="root">The compound file.</param>
-        /// <returns>"2000", "2002", or null.</returns>
-        internal static string? ReadVersion(RootStorage root)
+        /// <summary>Reads the version byte from the Contents header.</summary>
+        /// <param name="root">The root storage of the file.</param>
+        /// <returns>The raw byte as text (for example "0x22") and its name, or nulls when there is no readable Contents header.</returns>
+        internal static (string? Raw, PublisherVersion? Version) ReadVersion(RootStorage root)
         {
             ArgumentNullException.ThrowIfNull(root);
 
             if (!root.ContainsEntry(ContentsStream))
             {
-                return null;
+                return (null, null);
             }
 
             using var stream = root.OpenStream(ContentsStream);
             var head = new byte[4];
             if (stream.Read(head, 0, head.Length) < head.Length || head[0] != 0xE8 || head[1] != 0xAC || head[3] != 0x00)
             {
-                return null;
+                return (null, null);
             }
 
-            return head[2] switch
+            return ($"0x{head[2]:X2}", FromRaw(head[2]));
+        }
+
+        /// <summary>Maps the version byte of the Contents header to its name.</summary>
+        /// <param name="value">The byte at offset 2 of the Contents header.</param>
+        /// <returns>The name, or <see cref="PublisherVersion.Unknown"/> for a byte that is not listed.</returns>
+        internal static PublisherVersion FromRaw(byte value)
+        {
+            return value switch
             {
-                0x22 => "2000",
-                0x2C => "2002",
-                _ => null,
+                0x22 => PublisherVersion.Publisher2000,
+                0x2C => PublisherVersion.Publisher2002,
+                _ => PublisherVersion.Unknown,
             };
         }
 

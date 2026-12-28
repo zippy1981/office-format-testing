@@ -43,9 +43,13 @@ namespace OfficeDump
         [JsonInclude]
         public List<SlideComment> SlideComments { get; private set; } = new List<SlideComment>();
 
-        /// <summary>Gets or sets the Publisher version ("2000" or "2002") read from the Contents header, or null.</summary>
+        /// <summary>Gets or sets the Publisher version name read from the Contents header, or null.</summary>
         [JsonPropertyName("publisherVersion")]
-        public string? PublisherVersion { get; set; }
+        public PublisherVersion? PublisherVersion { get; set; }
+
+        /// <summary>Gets or sets the raw version byte from the Contents header (for example "0x22"), or null.</summary>
+        [JsonPropertyName("publisherVersionRaw")]
+        public string? PublisherVersionRaw { get; set; }
 
         /// <summary>Gets or sets the main document body as segments, when the annotated body mode is asked for. Mutually exclusive with <see cref="Body"/>.</summary>
         [JsonPropertyName("annotatedBody")]

@@ -86,6 +86,38 @@ namespace OfficeDump
         [JsonPropertyName("effectiveNFib")]
         public string? EffectiveNFib { get; set; }
 
+        /// <summary>Gets or sets the version name for the effective version (2.5.14): nFibNew when cswNew is non-zero, otherwise nFib.</summary>
+        [JsonPropertyName("version")]
+        public WordFibVersion? Version { get; set; }
+
+        /// <summary>Gets or sets csw (2.5.3), the count of 16-bit values in FibRgW97.</summary>
+        [JsonPropertyName("csw")]
+        public int? Csw { get; set; }
+
+        /// <summary>Gets or sets cslw (2.5.4), the count of 32-bit values in FibRgLw97.</summary>
+        [JsonPropertyName("cslw")]
+        public int? Cslw { get; set; }
+
+        /// <summary>Gets or sets FibBase.nFibBack (2.5.2), the version the file can be read by, as hex.</summary>
+        [JsonPropertyName("nFibBack")]
+        public string? NFibBack { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether fWord97Saved (2.5.2, flag bit 4 of the second flag byte) is set.</summary>
+        [JsonPropertyName("fWord97Saved")]
+        public bool FWord97Saved { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether fWord2000Saved (2.5.2, flag bit 5 of the second flag byte) is set.</summary>
+        [JsonPropertyName("fWord2000Saved")]
+        public bool FWord2000Saved { get; set; }
+
+        /// <summary>
+        /// Gets or sets the 16-bit value at offset 0x5BC of the WordDocument stream, as hex, or null when the stream is shorter.
+        /// The spec sections in docs/formats/ms-doc/sections/2.5-fib.md do not list this offset. LibreOffice reads it as the
+        /// "actual nFib" for Word 2003 (ww8scan.cxx, the #i56856# comment), so it is recorded here for comparison only.
+        /// </summary>
+        [JsonPropertyName("nFibAt0x5BC")]
+        public string? NFibAt0x5BC { get; set; }
+
         /// <summary>Gets or sets cbMac (2.5.4), the bytes written to the WordDocument stream.</summary>
         [JsonPropertyName("cbMac")]
         public uint? CbMac { get; set; }
