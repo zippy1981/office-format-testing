@@ -35,6 +35,7 @@ CORPUS = ROOT / "corpus" / "files"
 OUT = ROOT / "artifacts" / "pandoc"
 TIMEOUT = 300
 PANDOC = os.environ.get("PANDOC_BIN", "pandoc")
+ANTIWORD = os.environ.get("ANTIWORD_BIN", "antiword")
 SPAN_CLASSES = ("insertion", "deletion", "paragraph-insertion", "paragraph-deletion", "comment-start")
 TEXT_THRESHOLD = 0.98
 
@@ -42,30 +43,88 @@ TEXT_THRESHOLD = 0.98
 #   Deletions: MarkAuthorsTable has 5 w:del. Pandoc reports 4 spans. The "i" and "le" deletions were already one run in
 #   LibreOffice's DOCX (L6, issue #21). The fifth is a single-space deletion by BSanders, which pandoc does not report
 #   (inferred by elimination).
-KNOWN_DELETION_DIFFERENCES = {"poi/MarkAuthorsTable.doc": (5, 4)}
+#   Deletions in LibreOffice's DOCX that pandoc does not read (not analysed yet): (DOCX count, pandoc count).
+KNOWN_DELETION_DIFFERENCES = {
+    "poi/MarkAuthorsTable.doc": (5, 4),
+    "tika/testControlCharacters.doc": (6, 3),
+    "tika/testWORD_2006ml.doc": (15, 12),
+}
 #   Point comments: comments with a reference but no range. Pandoc only makes spans from ranges, so these are not read.
-KNOWN_POINT_COMMENTS = {"poi/MarkAuthorsTable.doc": 3, "libreoffice/comments-nested.doc": 1}
+KNOWN_POINT_COMMENTS = {
+    "poi/MarkAuthorsTable.doc": 3,
+    "libreoffice/comments-nested.doc": 1,
+    "tika/testWORD_numbered_list.doc": 1,  # not analysed yet
+}
 #   Round trip: pandoc's DOCX writer drops the paragraph-mark insertion and merges the adjacent deletions.
-KNOWN_ROUNDTRIP = {"poi/MarkAuthorsTable.doc": {"ins": 8, "del": 4}}
+KNOWN_ROUNDTRIP = {
+    "poi/MarkAuthorsTable.doc": {"ins": 8, "del": 4},
+    "tika/testControlCharacters.doc": {"del": 3},  # the DOCX writer drops deletions (not analysed yet)
+    "tika/testWORD_2006ml.doc": {"ins": 3, "del": 12},  # the DOCX writer drops an insertion and deletions (not analysed yet)
+}
 #   ODT files with changed regions that pandoc's ODT reader does not read as tracked changes. Its ODT reader reads no
 #   insertion or deletion marks, and drops the text of a tracked deletion (changes.doc).
-KNOWN_ODT_NO_TRACKING = {"poi/MarkAuthorsTable.doc", "pandoc/changes.doc"}
+KNOWN_ODT_NO_TRACKING = {
+    "poi/MarkAuthorsTable.doc", "pandoc/changes.doc",
+    "tika/testControlCharacters.doc", "tika/testWORD_2006ml.doc", "tika/testWORD_features.doc",
+}
 #   Text similarity that is below TEXT_THRESHOLD, pinned to four decimals per path ("docx", "odt", "doc"). A value that
 #   moves fails the check, so a change in one of these files is seen. The reasons are written where the difference is
 #   known; the others are listed as not yet explained.
 # Reason shared by the pins recorded from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3).
 CI = ("The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions "
       "(pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed.")
+#   Files antiword 0.37 refuses, with the reason. The dump reads the Word 97 files among them (FIB wIdent 0xA5EC), so a
+#   refusal is antiword's limit and not a bad file. The reason is written where it is known.
+ENCRYPTED = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
+TOO_SMALL = ("antiword reports the text stream as too small. The dump reads the file (FIB wIdent 0xA5EC); the cause in "
+             "antiword is not investigated")
+KNOWN_ANTIWORD_ERRORS: dict[str, str] = {
+    "poi/PasswordProtected.doc": ENCRYPTED,
+    "poi/password_password_cryptoapi.doc": ENCRYPTED,
+    "tika/testWORD_protected_passtika.doc": ENCRYPTED,
+    "libreoffice/redline-1.doc": "LibreOffice also fails on this file (libreoffice-failed), and antiword says it is not a "
+                                 "Word document.",
+    "tika/simple_lower_case.doc": "The stream is named 'worddocument' in lower case. Antiword looks up the exact name "
+                                  "'WordDocument' and refuses the file. OpenMcdf finds the stream.",
+    "tika/simple_upper_case.doc": "The stream is named 'WORDDOCUMENT' in upper case. Antiword looks up the exact name "
+                                  "'WordDocument' and refuses the file. OpenMcdf finds the stream.",
+    "tika/testWORD6.doc": "Word 6.0 file (FIB wIdent 0xA5DC). Antiword reads the Word 97 layout and reports the text stream "
+                          "as too small. The dump reads it with Word6Reader (ADR PLT-0009).",
+    "pandoc/changes.doc": TOO_SMALL,
+    "pandoc/images.doc": TOO_SMALL,
+    "pandoc/symbols.doc": TOO_SMALL,
+    "pandoc/textbox.doc": TOO_SMALL,
+    "tika/test.doc": TOO_SMALL,
+    "tika/testWORD_tabular_symbol.doc": TOO_SMALL,
+}
 KNOWN_TEXT_SIMILARITY = {
-    "libreoffice/mailmerge.doc": {"odt": 0.5, "reason": "L7: LibreOffice's ODT export loses the merge-field text."},
+    "libreoffice/mailmerge.doc": {
+        "odt": 0.5,
+        "reason": (
+            "L7: LibreOffice's ODT export loses the merge-field text."
+        ),
+    },
+    "tika/testWORD_phonetic.doc": {
+        "docx": 0.0, "odt": 0.0, "antiword": 0.0,
+        "reason": (
+            "The phonetic guide is an EQ field. LibreOffice's text has the characters 東京, and the DOCX and ODT "
+            "plain text from pandoc share none with it. Not analysed yet."
+        ),
+    },
     "pandoc/all.doc": {
-        "docx": 0.9353, "odt": 0.9107,
-        "reason": "Markup and glyphs are written differently: strikethrough as ~~, sub- and superscript as Unicode, "
-                  "footnote markers as [n], bullets as -. LibreOffice's text has plain text.",
+        "docx": 0.9353, "odt": 0.9107, "antiword": 0.9399,
+        "reason": (
+            "Markup and glyphs are written differently: strikethrough as ~~, sub- and superscript as Unicode, "
+            "footnote markers as [n], bullets as -. LibreOffice's text has plain text. The antiword value is "
+            "pinned without analysis."
+        ),
     },
     "pandoc/notes.doc": {
-        "docx": 0.6257, "odt": 0.6062,
-        "reason": "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks.",
+        "docx": 0.6257, "odt": 0.6062, "antiword": 0.615,
+        "reason": (
+            "LibreOffice's text export omits footnote and endnote bodies and shows only the reference marks. The "
+            "antiword value is pinned without analysis."
+        ),
     },
     "pandoc/symbols.doc": {
         "docx": 0.9291,
@@ -81,18 +140,101 @@ KNOWN_TEXT_SIMILARITY = {
         "reason": "Text boxes: " + CI,
     },
     "pandoc/tables.doc": {
-        "odt": 0.9074, "docx": 0.9266,
+        "odt": 0.9074, "docx": 0.9266, "antiword": 0.9219,
         "reason": "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader "
-                  "keeps them. The DOCX value: " + CI,
+                  "keeps them. The DOCX value: " + CI + " The antiword value is pinned without analysis.",
     },
     "pandoc/word95-lists.doc": {
-        "docx": 0.8755, "odt": 0.8755,
-        "reason": "Outline numbers differ: LibreOffice prints the sub-list as 4.1 to 4.5, pandoc numbers it 1 to 3 and 1 to 2. "
-                  "Which is correct is not decided.",
+        "docx": 0.8755, "odt": 0.8755, "antiword": 0.8755,
+        "reason": (
+            "Outline numbers differ: LibreOffice prints the sub-list as 4.1 to 4.5, pandoc numbers it 1 to 3 and "
+            "1 to 2. Which is correct is not decided. The antiword value is pinned without analysis."
+        ),
     },
     "pandoc/changes.doc": {
         "odt": 0.9308,
-        "reason": "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_TRACKING).",
+        "reason": (
+            "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_TRACKING)."
+        ),
+    },
+    "abiword/fields.doc": {
+        "odt": 0.9239, "antiword": 0.8817,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "abiword/long_footnote.doc": {
+        "docx": 0.0088, "odt": 0.0088, "antiword": 0.0088,
+        "reason": (
+            "LibreOffice's text export omits the body of the long footnote: 12 characters against antiword's "
+            "3238. Pandoc's text matches antiword's exactly."
+        ),
+    },
+    "tika/testControlCharacters.doc": {
+        "odt": 0.3004, "antiword": 0.6428,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD.doc": {
+        "docx": 0.9549, "odt": 0.9663,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_2006ml.doc": {
+        "docx": 0.8707, "odt": 0.8719, "antiword": 0.8842,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_features.doc": {
+        "odt": 0.9781,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_listRestart.doc": {
+        "docx": 0.8061, "odt": 0.8061, "antiword": 0.8571,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_numbered_list.doc": {
+        "docx": 0.8582, "odt": 0.915, "antiword": 0.8602,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_override_list_numbering.doc": {
+        "docx": 0.8093, "odt": 0.8058, "antiword": 0.8272,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "tika/testWORD_various.doc": {
+        "docx": 0.9425, "odt": 0.9497, "antiword": 0.9116,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "libreoffice/commented-table.doc": {
+        "antiword": 0.9444,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "pandoc/fields.doc": {
+        "antiword": 0.7205,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
+    },
+    "pandoc/lists.doc": {
+        "antiword": 0.9638,
+        "reason": (
+            "Pinned at the observed value. The difference is not analysed yet."
+        ),
     },
 }
 
@@ -191,6 +333,20 @@ def text_similarity(a_text: str, b_text: str) -> float:
     return difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
 
 
+def antiword_text(src: Path) -> tuple[str | None, str | None]:
+    """Antiword's plain text for a .doc, in UTF-8. Returns (text, None) or (None, error).
+
+    A file with no text comes back as "" (antiword exits 0). Antiword marks each inline picture as "[pic]", which
+    LibreOffice's text does not have, so the marker is removed.
+    """
+    # Antiword's output is decoded here with errors replaced, so a damaged byte cannot stop the run.
+    r = subprocess.run([ANTIWORD, "-m", "UTF-8.txt", str(src)], capture_output=True, timeout=TIMEOUT,
+                       encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        return None, (r.stderr.strip() or f"exit {r.returncode}")[:160]
+    return r.stdout.replace("[pic]", ""), None
+
+
 def pandoc_has_doc_reader() -> bool:
     r = run([PANDOC, "--list-input-formats"])
     return r.returncode == 0 and "doc" in r.stdout.split()
@@ -242,6 +398,14 @@ def main() -> int:
         work = OUT / name
         work.mkdir()
         row = {"file": str(src.relative_to(ROOT))}
+
+        # Antiword runs on every file, including those LibreOffice cannot open.
+        aw_text, aw_error = antiword_text(src)
+        row["aw_status"] = "ok" if aw_text is not None else "antiword-failed"
+        if aw_error:
+            row["aw_error"] = aw_error
+        (work / "antiword.txt").write_text(aw_text or "", encoding="utf-8")
+
         docx = soffice(src, "docx", work / "lo-docx")
         txt = soffice(src, "txt:Text", work / "lo-txt")
         odt = soffice(src, "odt", work / "lo-odt")
@@ -279,6 +443,9 @@ def main() -> int:
             rows.append(row)
             print(name, row["status"], flush=True)
             continue
+        if aw_text is not None:
+            row["aw_text_similarity"] = round(text_similarity(aw_text, reference), 4)
+            row["aw_vs_pandoc_similarity"] = round(text_similarity(aw_text, plain), 4)
         row["text_words_lo"] = len(words(reference))
         row["text_words_pandoc"] = len(words(plain))
         row["text_similarity"] = round(text_similarity(plain, reference), 4)
@@ -317,7 +484,8 @@ def main() -> int:
               "odt_changed", "odt_pandoc_spans", "odt_text_similarity",
               "rt_ins", "rt_del", "rt_comments",
               "doc_status", "doc_error", "doc_read_ins", "doc_read_del", "doc_read_comments",
-              "doc_out_ins", "doc_out_del", "doc_out_comments", "doc_out_comment_ranges", "doc_text_similarity"]
+              "doc_out_ins", "doc_out_del", "doc_out_comments", "doc_out_comment_ranges", "doc_text_similarity",
+              "aw_status", "aw_error", "aw_text_similarity", "aw_vs_pandoc_similarity"]
     with (OUT / "matrix.tsv").open("w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=fields, delimiter="\t", extrasaction="ignore")
         w.writeheader()
@@ -408,6 +576,12 @@ def check(rows: list) -> int:
             check_doc(key, r, failures)
         elif r.get("doc_status", "").startswith("pandoc-failed"):
             failures.append(f"{key}: pandoc could not read the .doc: {r.get('doc_error')}")
+
+    for r in rows:
+        if r.get("aw_status") == "antiword-failed" and key_of(r) not in KNOWN_ANTIWORD_ERRORS:
+            failures.append(f"{key_of(r)}: antiword could not read the file: {r.get('aw_error')}")
+        elif r.get("aw_status") == "ok" and "aw_text_similarity" in r:
+            pinned_or_threshold(key_of(r), "antiword", float(r["aw_text_similarity"]), "antiword", failures)
 
     for line in failures:
         print("FAIL", line)

@@ -1,7 +1,7 @@
 # Pandoc matrix (Phase 3)
 
 **Date:** 2026-12-26
-**Tool:** `scripts/pandoc_matrix.py`, run in the dev container (pandoc 3.1.3, LibreOffice 24.2.7.2) and in CI (`.github/workflows/pandoc-matrix.yml`, which installs the distribution's LibreOffice and pandoc).
+**Tool:** `scripts/pandoc_matrix.py`. **The reference environment is CI** (`.github/workflows/pandoc-matrix.yml`: pandoc 3.7.0.2 and LibreOffice 26.2.7.3 from the Ubuntu packages, and antiword 0.37). The pins are the values from CI. The dev container has pandoc 3.1.3 and LibreOffice 24.2.7.2, and gives different values for some files, so the matrix does not pass there.
 **Output:** `artifacts/pandoc/` (gitignored): `matrix.tsv`, and per file the LibreOffice DOCX, ODT and text, pandoc's span counts, and the round-trip DOCX.
 **Check:** the script exits with 1 on any difference that is not in its known-difference tables. The CI job runs it, so a new difference fails CI.
 
@@ -23,6 +23,13 @@ For each `.doc` under `corpus/files` that LibreOffice can open:
 
 Pandoc and LibreOffice are both baselines. A difference is a finding to record, not a verdict.
 
+### Antiword path
+
+1. Antiword 0.37 (`antiword -m UTF-8.txt`) reads each `.doc` directly, with no LibreOffice step. Its output is compared with LibreOffice's text, and with pandoc's plain text, as in step 4 of the DOCX path. Antiword's `[pic]` picture markers are removed first, since LibreOffice's text has none.
+2. A file antiword refuses is recorded with its error and listed in `KNOWN_ANTIWORD_ERRORS` with the reason. An exit of 0 with no text is a result, not an error.
+
+Antiword is a third baseline (GPL-2.0). It reads Word 97 and later well, and it does not read Word 6.0/95 files (its own message says the text stream is too small).
+
 ### .doc path (pandoc's own reader)
 
 1. Pandoc reads the `.doc` directly (`-f doc`, with `--track-changes=all`) and writes DOCX. The spans it reads and the revision marks and comment ranges in its DOCX are counted. Its plain text is compared with LibreOffice's text. This stage runs only when the pandoc binary has a `doc` reader (`pandoc --list-input-formats`). The pandoc 3.1.3 in the dev container has none, so the stage is recorded as skipped there.
@@ -31,7 +38,9 @@ Pandoc and LibreOffice are both baselines. A difference is a finding to record, 
 
 Pandoc's test suite has 12 `.doc` files in `test/doc/`, read by `test/Tests/Readers/Doc.hs`. Eleven are compound files and are in `corpus/files/pandoc/`, with their source and licence in `corpus/MANIFEST.md`. `word1.doc` is a Word for Windows 1.x file and is not added (see the manifest). Pandoc's `.native` files are its own outputs; they are not used as an oracle here.
 
-The corpus now has 22 `.doc` files. The matrix passes on all of them, with the known differences recorded below.
+The corpus now has 76 `.doc` files: LibreOffice's (9), POI's (5), pandoc's (11), Apache Tika's (43), AbiWord's (7) and antiword's (1). The matrix runs on all 76. LibreOffice converts 72 of them; the other four are three encrypted files and one damaged file (`libreoffice/redline-1.doc`). The 72 pass, with the known differences recorded below.
+
+The Tika, AbiWord and antiword files were chosen for their range of Word features and for their test documents' sources. The manifest has the sources, licenses and the excluded candidates.
 
 ## Results
 
@@ -75,19 +84,21 @@ The text checks use pinned values (`KNOWN_TEXT_SIMILARITY`) for these files: a v
 
 ## Known differences in the check
 
-- `KNOWN_DELETION_DIFFERENCES`: MarkAuthorsTable's deletions (5 in the DOCX, 4 in pandoc).
-- `KNOWN_POINT_COMMENTS`: MarkAuthorsTable (3) and comments-nested (1).
-- `KNOWN_ODT_NO_TRACKING`: MarkAuthorsTable. A file with ODT changes that pandoc reads as none must be listed here; the check fails if pandoc later reads its changes, so the list is kept current.
-- `KNOWN_ODT_TEXT`: `libreoffice/mailmerge` at 0.5.
-- `KNOWN_ROUNDTRIP`: MarkAuthorsTable's round trip gives 8 insertions and 4 deletions.
+- `KNOWN_DELETION_DIFFERENCES`: MarkAuthorsTable (5 in the DOCX, 4 in pandoc); testControlCharacters (6, 3) and testWORD_2006ml (15, 12). The last two are not analysed yet.
+- `KNOWN_POINT_COMMENTS`: MarkAuthorsTable (3), comments-nested (1) and testWORD_numbered_list (1). The last is not analysed yet.
+- `KNOWN_ODT_NO_TRACKING`: MarkAuthorsTable and changes, and testControlCharacters, testWORD_2006ml and testWORD_features. A file with ODT changes that pandoc reads as none must be listed here; the check fails if pandoc later reads its changes, so the list is kept current.
+- `KNOWN_ROUNDTRIP`: MarkAuthorsTable's round trip gives 8 insertions and 4 deletions. testControlCharacters and testWORD_2006ml also lose revisions in the round trip; not analysed yet.
+- `KNOWN_ANTIWORD_ERRORS`: the three encrypted files (antiword does not decrypt), `libreoffice/redline-1.doc` (LibreOffice also fails), two files whose stream name is in another case (`worddocument`, `WORDDOCUMENT`), the Word 6.0 file `testWORD6`, and six files antiword reports as having a text stream that is too small (the Word 97 files changes, images, symbols, textbox, test and testWORD_tabular_symbol). The dump reads the Word 97 ones; the antiword cause is not investigated.
+- `KNOWN_TEXT_SIMILARITY`: a pinned value per file and path (`docx`, `odt`, `doc`, `antiword`). The pins written in the last run are at the observed value, with the cause not analysed unless the reason says so. Examples with a known cause: `abiword/long_footnote` (LibreOffice's text omits the footnote body) and `libreoffice/mailmerge` (L7). `tika/testWORD_phonetic` is 0.0 on every path: the DOCX and ODT text from pandoc share no characters with LibreOffice's Japanese text, and this is not analysed.
 
-Everything else must match: insertions, deletions, comment ranges, point comments, text at 0.98 or more, and the round trip as above.
+Everything else must match: insertions, deletions, comment ranges, point comments, text similarity (pinned, or at 0.98 or more), and the round trip as above.
 
 ## Not yet covered
 
 - **The `.doc` stage has not run against pandoc's reader.** The pandoc on this machine (3.1.3) has no `doc` reader. The reader landed on pandoc's `main` on 2026-12-26 (commits `c1d26c0a83`, `cff7ff2692`). The first nightly build that includes those commits is the one that runs on 2026-12-27 at 07:54 UTC (the nightly on 2026-12-26 ran before the commits). Once that build is downloaded, run `PANDOC_BIN=<nightly pandoc> python3 scripts/pandoc_matrix.py`. Expect new `.doc` pins and findings: none of the `.doc` numbers is known yet.
 - The stage was exercised with a test shim (`artifacts/pandoc-shim/pandoc`, not committed). The shim converts each `.doc` through LibreOffice and runs the real pandoc on the DOCX. It shows that the stage's commands, fields and checks work. Its numbers are LibreOffice's, not pandoc's, so they are not evidence about pandoc's reader. The shim run gives four unexpected `.doc` text differences: the same four as the DOCX path (`all`, `notes`, `symbols`, `word95-lists`).
 
+- The antiword pins at the observed values were not analysed one by one. A change in any of them fails the check, so a change is seen; the cause of the observed value is not known for most of them.
 - Point comments in the round trip are lost, and there is no fix yet. The check records the loss; it does not test a correct output.
 - Pandoc's ODT writer is not tested. Only pandoc reading ODT is.
 - The CI job (`.github/workflows/pandoc-matrix.yml`) passed on PR #24. It runs the matrix without `PANDOC_BIN`, so the `.doc` stage is skipped there until the job uses a pandoc with a `doc` reader.
