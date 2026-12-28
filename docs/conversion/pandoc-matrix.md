@@ -94,6 +94,7 @@ First run of the `.doc` stage, with `3.15-nightly-2026-12-27` in an Ubuntu 26.04
   - `tika/testWORD_2006ml`: 3 insertions against 4.
   - `tika/testWORD_numbered_list`: 1 comment range against 0.
   - `libreoffice/comments-nested`: 3 comment ranges against 2.
+- **ReactOS Word files, added in PR #30 (`corpus/files/ms-office-created/`).** The nightly's `.doc` reader gives the same plain text for `Office 97 On Reactos.doc` and for LibreOffice's export of it: the same 146 characters as the dump. Antiword refuses the export; see L1 in `docs/libreoffice/issues.md`.
 
 The causes are not analysed. Pinning these to a nightly build would tie the matrix to one commit that will change, so the pins are waiting for a decision.
 
