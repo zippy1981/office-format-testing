@@ -23,6 +23,16 @@ For each `.doc` under `corpus/files` that LibreOffice can open:
 
 Pandoc and LibreOffice are both baselines. A difference is a finding to record, not a verdict.
 
+### .doc path (pandoc's own reader)
+
+1. Pandoc reads the `.doc` directly (`-f doc`, with `--track-changes=all`) and writes DOCX. The spans it reads and the revision marks and comment ranges in its DOCX are counted. Its plain text is compared with LibreOffice's text. This stage runs only when the pandoc binary has a `doc` reader (`pandoc --list-input-formats`). The pandoc 3.1.3 in the dev container has none, so the stage is recorded as skipped there.
+
+## Corpus: pandoc's own test files
+
+Pandoc's test suite has 12 `.doc` files in `test/doc/`, read by `test/Tests/Readers/Doc.hs`. Eleven are compound files and are in `corpus/files/pandoc/`, with their source and licence in `corpus/MANIFEST.md`. `word1.doc` is a Word for Windows 1.x file and is not added (see the manifest). Pandoc's `.native` files are its own outputs; they are not used as an oracle here.
+
+The corpus now has 22 `.doc` files. The matrix passes on all of them, with the known differences recorded below.
+
 ## Results
 
 | File | DOCX insertions (pandoc) | DOCX deletions (pandoc) | Comment ranges (pandoc) | Point comments | Text | ODT changes (pandoc spans) | Round trip ins / del / comments |
@@ -52,6 +62,17 @@ The ODT text similarity is 0.9964 on MarkAuthorsTable, 0.9985 on FloatingPicture
 - **Round trip loses revisions and comments.** Writing the DOCX again keeps 8 insertions, not 9, because the paragraph mark is dropped. Deletions go from 5 to 4 (the same merge as above). Comments are kept only when they have a range, so MarkAuthorsTable loses all 3 and comments-nested loses its point comment.
 - **Text differences** on `tdf104239_numbering` (0.9876) and `FloatingPictures` (0.9971) are the L7 differences in LibreOffice's own DOCX export: page breaks and straight quotes. Pandoc is only passing them on. The ODT of `mailmerge` (0.5) loses its merge-field text, which is also L7.
 
+## Findings from the pandoc corpus files
+
+- **pandoc's ODT reader drops table header rows.** `tables.doc` has three header rows, stored as `table:table-header-rows` in LibreOffice's ODT. Pandoc 3.1.3 reads none of their text (the DOCX reader keeps them). Checked by reading `content.xml` and by `pandoc -f odt -t native`, which finds no "Left", "Name" or "H1".
+- **pandoc's ODT reader drops tracked deletion text.** On `changes.doc`, with `--track-changes=all`, the deleted text "deleted text" is absent from pandoc's ODT output. The DOCX reader keeps it as a deletion span. This is the content loss, on top of the lack of marks noted above.
+- **LibreOffice's text export omits footnote and endnote bodies** (`notes.doc`). The low similarity is the reference, not pandoc.
+- **Representation differences** (`all.doc`, `symbols.doc`): strikethrough is `~~` in pandoc, sub- and superscript are Unicode, footnote markers are `[n]`, bullets are `-`. Symbol-font text becomes Greek letters in pandoc and stays as font codes (`abgd`) in LibreOffice's text.
+- **Outline numbering** (`word95-lists.doc`, a Word 6.0/95 file): LibreOffice prints a sub-list as 4.1 to 4.5, pandoc as 1 to 3 under item 2. Which is correct is not decided.
+- The dump does not read the Word 6.0/95 file: `wIdent` 0xA5DC, not the Word 97 0xA5EC. The file is still useful as a case for the dump.
+
+The text checks use pinned values (`KNOWN_TEXT_SIMILARITY`) for these files: a value that moves fails the check. The pinned values are for pandoc 3.1.3's DOCX and ODT paths. They are not yet set for the `.doc` stage.
+
 ## Known differences in the check
 
 - `KNOWN_DELETION_DIFFERENCES`: MarkAuthorsTable's deletions (5 in the DOCX, 4 in pandoc).
@@ -64,7 +85,10 @@ Everything else must match: insertions, deletions, comment ranges, point comment
 
 ## Not yet covered
 
+- **The `.doc` stage has not run against pandoc's reader.** The pandoc on this machine (3.1.3) has no `doc` reader. The reader landed on pandoc's `main` on 2026-12-26 (commits `c1d26c0a83`, `cff7ff2692`). The first nightly build that includes those commits is the one that runs on 2026-12-27 at 07:54 UTC (the nightly on 2026-12-26 ran before the commits). Once that build is downloaded, run `PANDOC_BIN=<nightly pandoc> python3 scripts/pandoc_matrix.py`. Expect new `.doc` pins and findings: none of the `.doc` numbers is known yet.
+- The stage was exercised with a test shim (`artifacts/pandoc-shim/pandoc`, not committed). The shim converts each `.doc` through LibreOffice and runs the real pandoc on the DOCX. It shows that the stage's commands, fields and checks work. Its numbers are LibreOffice's, not pandoc's, so they are not evidence about pandoc's reader. The shim run gives four unexpected `.doc` text differences: the same four as the DOCX path (`all`, `notes`, `symbols`, `word95-lists`).
+
 - Point comments in the round trip are lost, and there is no fix yet. The check records the loss; it does not test a correct output.
 - Pandoc's ODT writer is not tested. Only pandoc reading ODT is.
-- The CI job is new and has not run yet. The first run may show a missing package or a different LibreOffice version from the dev container.
+- The CI job (`.github/workflows/pandoc-matrix.yml`) passed on PR #24. It runs the matrix without `PANDOC_BIN`, so the `.doc` stage is skipped there until the job uses a pandoc with a `doc` reader.
 - The round-trip check compares counts, not each revision's author and date.
