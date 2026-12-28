@@ -11,6 +11,14 @@ Findings from running `tools/OfficeDump` on files this project made. Each one is
 - Open question for Phase 2: is this LibreOffice's Word 97 filter writing Word 2002 structure on purpose, and do Word 2003 and pandoc read the file the same way? The conversion matrix should test it. Do not change the tool to hide it.
 - Evidence: `artifacts/samples/hello.doc`, tool output `fib.nFib`, `fib.cbRgFcLcb` = 136, `fib.cswNew` = 0.
 
+### F1 follow-up: real Microsoft Word 97 output (Dec 2026)
+
+- Real file: `corpus/files/ms-office-created/Office 97 On Reactos.doc`, made by Microsoft Word 8.0 (Word 97) on ReactOS. Its metadata names "Microsoft Word 8.0". Header: `nFib` 0x00C1, `cbRgFcLcb` 93, `fComplex` set, `fWhichTblStm` 0, `csw` 14.
+- LibreOffice's "MS Word 97" export of the same text (`soffice --convert-to "doc:MS Word 97"`, 26.2.7.3): `nFib` 0x0101, `cbRgFcLcb` 136, `fComplex` clear, `fWhichTblStm` 1, `csw` 14. Its metadata has no creating application.
+- Corpus survey (all 76 `.doc` files, header fields only): every file that names a Microsoft creator (Word 8.0, 9.0, 10.0, or Microsoft Office Word) has `nFib` 0x00C1, and their `cbRgFcLcb` values vary (93, 108, 136, 164, 173, 183 most often; a few larger values I did not decode, so the survey's `cbRgFcLcb` is not used as evidence). 17 files have `nFib` 0x0101 with `cbRgFcLcb` 136 and no creator: 10 from pandoc's tests, 6 from Tika's, and `poi/MarkAuthorsTable.doc`. Their producer is not known from the file, so they are not attributed to LibreOffice.
+- Readers, on the real file and the export: the dump gives the same 146 characters for both. antiword reads the real file (30 words) and refuses the export ("the text stream of this file is too small to handle"). So antiword is sensitive to this header, and the export is the one that fails.
+- Not tested: whether Word 2003 opens the export. Microsoft Office is not available here, so that needs the user's machine.
+
 ### Source trace (LibreOffice core, master at d3fedb24, Dec 2026)
 
 Where it is set: `sw/source/filter/ww8/ww8scan.cxx`, constructor `WW8Fib::WW8Fib(sal_uInt8 nVer, bool bDot)`, branch `nVer == 8`. The writer always calls it with 8 (`sw/source/filter/ww8/wrtww8.cxx`, `m_pFib.reset(new WW8Fib(8, m_bDot))`). The same branch sets `csw` = 0x0E, `cfclcb` = 0x88 (136, which matches the sample), `m_fWord97Saved` and `m_fWord2000Saved` = true, and `m_nFibBack` = 0xBF.

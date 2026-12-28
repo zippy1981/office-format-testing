@@ -15,8 +15,11 @@ repos:
       - id: check-added-large-files
         args: ["--maxkb=2048"]
       - id: check-merge-conflict
+      # Corpus files are byte-for-byte samples; their hashes are in corpus/MANIFEST.md.
       - id: end-of-file-fixer
+        exclude: ^corpus/files/
       - id: trailing-whitespace
         args: [--markdown-linebreak-ext=md]
+        exclude: ^corpus/files/
       - id: check-yaml
       - id: check-json

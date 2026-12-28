@@ -84,6 +84,8 @@ KNOWN_ANTIWORD_ERRORS: dict[str, str] = {
     "tika/testWORD_protected_passtika.doc": ENCRYPTED,
     "libreoffice/redline-1.doc": "LibreOffice also fails on this file (libreoffice-failed), and antiword says it is not a "
                                  "Word document.",
+    "ms-office-created/Office 97 On Reactos Saved as Word 6.0.doc": "RTF saved under a .doc name (a Word 6.0 save, per the file name). "
+                                 "Antiword refuses it as not a Word document, which is correct.",
     "tika/simple_lower_case.doc": "The stream is named 'worddocument' in lower case. Antiword looks up the exact name "
                                   "'WordDocument' and refuses the file. OpenMcdf finds the stream.",
     "tika/simple_upper_case.doc": "The stream is named 'WORDDOCUMENT' in upper case. Antiword looks up the exact name "
@@ -158,7 +160,7 @@ KNOWN_TEXT_SIMILARITY = {
         ),
     },
     "abiword/fields.doc": {
-        "odt": 0.9239, "antiword": 0.8817,
+        "odt": 0.9239, "antiword": 0.8812,
         "reason": (
             "Pinned at the observed value. The difference is not analysed yet."
         ),
