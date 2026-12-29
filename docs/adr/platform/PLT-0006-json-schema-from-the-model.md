@@ -1,9 +1,9 @@
 # PLT-0006: JSON Schema generated from the dump model
 
 **Date:** 2026-12-25
-**Status:** Accepted
+**Status:** Superseded
 **Supersedes:** —
-**Superseded by:** —
+**Superseded by:** [PLT-0011](PLT-0011-headers-only-omits-content-keys.md)
 
 ## Context
 

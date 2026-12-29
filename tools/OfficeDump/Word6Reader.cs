@@ -42,7 +42,8 @@ namespace OfficeDump
         /// <summary>Reads the FIB and the main text into the report. Errors and unread parts are recorded in the report.</summary>
         /// <param name="data">The WordDocument stream, which starts with the FIB.</param>
         /// <param name="report">The report that receives the FIB, the body, and any error or note.</param>
-        internal static void Read(byte[] data, Report report)
+        /// <param name="headersOnly">When true, the body text is not read; only the FIB, the format and the notes are set.</param>
+        internal static void Read(byte[] data, Report report, bool headersOnly = false)
         {
             ArgumentNullException.ThrowIfNull(data);
             ArgumentNullException.ThrowIfNull(report);
@@ -71,8 +72,10 @@ namespace OfficeDump
             };
             report.Fib = fib;
             report.Format = "word";
-            report.Notes.Add("Word 6.0/95 file: the body is read from the 8-bit text run. Revision marks, comments and the "
-                             + "other structures are not read for this format.");
+            report.Notes.Add(headersOnly
+                ? "Word 6.0/95 file: headers only, so the body is not read. Revision marks, comments and the other structures are not read for this format."
+                : "Word 6.0/95 file: the body is read from the 8-bit text run. Revision marks, comments and the "
+                  + "other structures are not read for this format.");
 
             if (fib.FEncrypted)
             {
@@ -95,7 +98,10 @@ namespace OfficeDump
                 return;
             }
 
-            report.Body = PieceTable.Ansi.GetString(data, fcMin, (int)ccpText);
+            if (!headersOnly)
+            {
+                report.Body = PieceTable.Ansi.GetString(data, fcMin, (int)ccpText);
+            }
         }
 
         // The eight ccp counts are 32-bit signed, from offset 0x34. A negative count is read as zero.

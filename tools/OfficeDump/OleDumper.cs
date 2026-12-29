@@ -23,6 +23,11 @@ namespace OfficeDump
             ArgumentNullException.ThrowIfNull(path);
 
             var report = new Report { File = Path.GetFileName(path) };
+            if (headersOnly)
+            {
+                // The four lists of body-level content are left out of the output, not left empty.
+                report.RemoveContentLists();
+            }
 
             try
             {
@@ -38,7 +43,7 @@ namespace OfficeDump
                     workbookStream.ReadExactly(workbook, 0, workbook.Length);
                     if (!headersOnly)
                     {
-                        report.CellComments.AddRange(WorkbookReader.ReadComments(workbook, report.Notes));
+                        report.CellComments!.AddRange(WorkbookReader.ReadComments(workbook, report.Notes));
                     }
 
                     return report;
@@ -62,7 +67,7 @@ namespace OfficeDump
                     pptStream.ReadExactly(document, 0, document.Length);
                     if (!headersOnly)
                     {
-                        report.SlideComments.AddRange(PptReader.ReadComments(document, report.Notes));
+                        report.SlideComments!.AddRange(PptReader.ReadComments(document, report.Notes));
                     }
 
                     return report;
@@ -82,7 +87,7 @@ namespace OfficeDump
                 if (Word6Reader.IsWord6(data))
                 {
                     // Word 6.0 and Word 95 (wIdent 0xA5DC): the text only; the Word 97 structures do not apply.
-                    Word6Reader.Read(data, report);
+                    Word6Reader.Read(data, report, headersOnly);
                     return report;
                 }
 
@@ -99,13 +104,13 @@ namespace OfficeDump
                     FibReader.ReadRevisionAuthors(data, table, fib);
                     if (!headersOnly)
                     {
-                        report.Revisions.AddRange(RevisionReader.Read(data, table, fib));
-                        report.Comments.AddRange(CommentReader.Read(data, table, fib));
+                        report.Revisions!.AddRange(RevisionReader.Read(data, table, fib));
+                        report.Comments!.AddRange(CommentReader.Read(data, table, fib));
                         report.Body = ReadBody(data, table, fib);
                         if (mode == BodyMode.Annotated && report.Body is not null)
                         {
                             // The segments replace the plain body, so the dump holds one or the other.
-                            report.AnnotatedBody = BodySegmenter.Build(report.Body, report.Revisions, report.Comments);
+                            report.AnnotatedBody = BodySegmenter.Build(report.Body, report.Revisions!, report.Comments!);
                             report.Body = null;
                         }
                     }

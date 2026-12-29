@@ -14,9 +14,9 @@ namespace OfficeDump.Tests
     {
         private const string RevisionSample = "poi/MarkAuthorsTable.doc";
 
-        /// <summary>The keys the schema requires (SchemaWriter) are still present, so the output validates.</summary>
+        /// <summary>The keys the schema requires are present, and the four content keys are left out, not written empty.</summary>
         [Fact]
-        public void KeepsRequiredKeysInJson()
+        public void OmitsContentKeysInJson()
         {
             var path = FindCorpusFile(RevisionSample);
             if (path is null)
@@ -27,9 +27,14 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(path, BodyMode.Plain, headersOnly: true);
             var json = JsonNode.Parse(DumpCodec.Write(report, DumpFormat.Json))!.AsObject();
 
-            foreach (var key in new[] { "file", "entries", "notes", "revisions", "comments", "cellComments", "slideComments" })
+            foreach (var key in new[] { "file", "entries", "notes", "format", "fib" })
             {
                 Assert.True(json.ContainsKey(key), $"missing key {key}");
+            }
+
+            foreach (var key in new[] { "revisions", "comments", "cellComments", "slideComments" })
+            {
+                Assert.False(json.ContainsKey(key), $"key {key} should not be written in headers-only mode");
             }
         }
 
@@ -46,10 +51,10 @@ namespace OfficeDump.Tests
             var full = OleDumper.Dump(path);
             var headers = OleDumper.Dump(path, BodyMode.Plain, headersOnly: true);
 
-            Assert.NotEmpty(full.Revisions);
+            Assert.NotEmpty(full.Revisions!);
             Assert.NotNull(full.Body);
-            Assert.Empty(headers.Revisions);
-            Assert.Empty(headers.Comments);
+            Assert.Null(headers.Revisions);
+            Assert.Null(headers.Comments);
             Assert.Null(headers.Body);
             Assert.Null(headers.AnnotatedBody);
             Assert.NotNull(headers.Fib);

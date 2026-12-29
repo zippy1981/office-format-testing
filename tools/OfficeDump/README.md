@@ -54,7 +54,7 @@ By default the dump writes `body`, the main text as one string. With `--body ann
 office-dump schema > dump.schema.json
 ```
 
-The schema is generated from the model types with System.Text.Json (PLT-0006), so it matches the dump the tool writes. It uses draft 2020-12. Unknown keys are rejected, and the keys the dump always writes are required. Fields that can be null are optional, because the writer leaves them out. Any JSON Schema validator can check a dump against it.
+The schema is generated from the model types with System.Text.Json (PLT-0006), so it matches the dump the tool writes. It uses draft 2020-12. Unknown keys are rejected, and `file`, `entries` and `notes` are always required. A full dump also has `revisions`, `comments`, `cellComments` and `slideComments`; a `--headers-only` dump has none of them (PLT-0011). Fields that can be null are optional, because the writer leaves them out. Any JSON Schema validator can check a dump against it.
 
 ## MCP server
 
