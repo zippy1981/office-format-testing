@@ -43,6 +43,7 @@ no_tracking = [
 
 # Files antiword 0.37 refuses, with the reason.
 [antiword_errors]
+"ms-office-created/Office 97 On Reactos Saved as Word 6.0.doc" = "The file has a .doc name, but its bytes are RTF. Antiword refuses it and says so. Pandoc reads it with -f rtf, and the .doc stage cannot run on it. See #35."
 "poi/PasswordProtected.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
 "poi/password_password_cryptoapi.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
 "tika/testWORD_protected_passtika.doc" = "encrypted: antiword does not decrypt, and LibreOffice reads no text either"
@@ -110,8 +111,8 @@ reason = "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_
 
 [text_similarity."abiword/fields.doc"]
 odt = 0.9239
-antiword = 0.8817
-reason = "Pinned at the observed value. The difference is not analysed yet."
+antiword = 0.8812
+reason = "Pinned at the value seen on the dev container and on CI (antiword 0.37, Ubuntu package). The difference from the earlier 0.8817 is not analysed yet."
 
 [text_similarity."abiword/long_footnote.doc"]
 docx = 0.0088
