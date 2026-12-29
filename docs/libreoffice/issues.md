@@ -11,8 +11,10 @@ Status values:
 
 ## L1: `doc:"MS Word 97"` export writes nFib 0x0101
 
-- Status: confirmed (source trace), not filed.
+- Status: confirmed against real Word 97 output. Not filed.
 - Found by: converting a text document with LibreOffice 24.2.7.2 and reading the FIB.
+- Real comparison (LibreOffice 26.2.7.3): the user's `corpus/files/ms-office-created/Office 97 On Reactos.doc`, made by Microsoft Word 8.0 (Word 97) on ReactOS, has nFib 0x00C1, cbRgFcLcb 93 and fComplex set. The LibreOffice export of the same text has nFib 0x0101, cbRgFcLcb 136 and fComplex clear, and no creating application in its metadata. The corpus survey agrees: every file that names Microsoft Word 8.0, 9.0 or 10.0 or Microsoft Office Word as its creator has nFib 0x00C1, and 17 corpus files have 0x0101 with no creator (see `docs/formats/ms-doc/findings.md`, F1, follow-up).
+- Consequence found on the round trip: our dump gives the same 146 characters. antiword reads the real file (30 words) but refuses the export ("the text stream of this file is too small to handle"), so this readers' behaviour depends on the nFib header.
 - Detail: see `docs/formats/ms-doc/findings.md` (F1). LibreOffice labels the output Word 97, but the FIB declares a Word 2000/2002-era structure.
 - Next: check whether Word 2003 and pandoc read the file the same way.
 
