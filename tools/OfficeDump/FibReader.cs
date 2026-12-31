@@ -29,6 +29,11 @@ namespace OfficeDump
         private const ushort WIdentExpected = 0xA5EC;
         private const ushort ExpectedCsw = 14;
         private const int FibRgFcLcbBase = 154;
+        private const int NFibBackOffset = 0x0C;
+        private const int Flags2Offset = 0x13;
+        private const int NFibAt0x5BCOffset = 0x5BC;
+        private const byte FWord97SavedBit = 0x10;
+        private const byte FWord2000SavedBit = 0x20;
 
         // Index of the fc/lcb pair for fcSttbfRMark in FibRgFcLcb97 (2.5.9), counted from fcStshfOrig at 0.
         // Checked against poi/MarkAuthorsTable.doc, whose SttbfRMark holds the four authors POI expects.
@@ -90,9 +95,34 @@ namespace OfficeDump
             // 2.5.1 layout: csw at 32, FibRgW97 (28 bytes) at 34, cslw at 62,
             // FibRgLw97 at 64. The text counts below assume csw = 14 and cslw = 22.
             ushort csw = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(CswOffset));
+            fib.Csw = csw;
             if (csw != ExpectedCsw)
             {
                 fib.Notes.Add($"csw={csw}, expected 14 (FibRgW97 is 28 bytes); text counts may be wrong");
+            }
+
+            // cslw follows FibRgW97, which is csw 16-bit values long (2.5.4).
+            int cslwOffset = CswOffset + 2 + (2 * csw);
+            if (readable >= cslwOffset + 2)
+            {
+                fib.Cslw = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(cslwOffset));
+            }
+
+            if (readable >= NFibBackOffset + 2)
+            {
+                fib.NFibBack = $"0x{BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(NFibBackOffset)):X4}";
+            }
+
+            if (readable > Flags2Offset)
+            {
+                byte flags2 = data[Flags2Offset];
+                fib.FWord97Saved = (flags2 & FWord97SavedBit) != 0;
+                fib.FWord2000Saved = (flags2 & FWord2000SavedBit) != 0;
+            }
+
+            if (readable >= NFibAt0x5BCOffset + 2)
+            {
+                fib.NFibAt0x5BC = $"0x{BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(NFibAt0x5BCOffset)):X4}";
             }
 
             if (readable >= CbMacOffset + 4)
@@ -108,11 +138,20 @@ namespace OfficeDump
             fib.CcpTxbx = ReadInt32(data, readable, CcpTxbxOffset);
             fib.CcpHdrTxbx = ReadInt32(data, readable, CcpHdrTxbxOffset);
 
+            // Without FibRgCswNew the version is nFib (2.5.14). ReadCswNew replaces it when nFibNew applies.
+            fib.Version = FibVersions.FromRaw(nFib);
             ReadCswNew(data, readable, fib);
 
             if (fib.EffectiveNFib is not null && fib.EffectiveNFib != fib.NFib)
             {
                 fib.Notes.Add($"FibBase.nFib is {fib.NFib} but FibRgCswNew.nFibNew is {fib.EffectiveNFib}; 2.5.14 uses nFibNew");
+            }
+
+            // 2.7.1 gives a Dop row for cswNew = 0 only when nFib is below 0x00D9. Above that, a FIB with no
+            // FibRgCswNew names a version that the spec does not place (see F1 in docs/formats/ms-doc/findings.md).
+            if (fib.CswNew == 0 && nFib >= 0x00D9)
+            {
+                fib.Notes.Add($"cswNew is 0 and nFib is 0x{nFib:X4}; 2.7.1 has no Dop row for this combination, so the version name is from the value alone");
             }
 
             return (fib, null);
@@ -227,6 +266,7 @@ namespace OfficeDump
                 ushort nFibNew = BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(cswNewOffset + 2));
                 fib.NFibNew = $"0x{nFibNew:X4}";
                 fib.EffectiveNFib = $"0x{nFibNew:X4}";
+                fib.Version = FibVersions.FromRaw(nFibNew);
                 if (nFibNew is not (0x00D9 or 0x0101 or 0x010C or 0x0112))
                 {
                     fib.Notes.Add($"nFibNew 0x{nFibNew:X4} is not one of the values listed in 2.5.11");

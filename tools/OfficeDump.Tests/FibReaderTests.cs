@@ -51,7 +51,9 @@ namespace OfficeDump.Tests
             Assert.NotNull(fib);
             Assert.Equal("0x0101", fib!.NFib);
             Assert.Equal("0x0101", fib.EffectiveNFib);
-            Assert.Empty(fib.Notes);
+            Assert.Equal(WordFibVersion.Word2002, fib.Version);
+            var note = Assert.Single(fib.Notes);
+            Assert.Contains("2.7.1", note, StringComparison.Ordinal);
         }
 
         /// <summary>When cswNew is non-zero, nFibNew is the real version (2.5.14).</summary>
@@ -205,6 +207,70 @@ namespace OfficeDump.Tests
 
             Assert.Null(report.Error);
             Assert.Equal(PoiAuthors, report.Fib!.RevisionAuthors);
+        }
+
+        /// <summary>nFib 0x00C1 with cswNew 0 is Word 97, with no note (2.5.2 and 2.7.1).</summary>
+        [Fact]
+        public void NamesWord97WithoutNote()
+        {
+            var (fib, error) = FibReader.Read(BuildFib(nFib: 0x00C1));
+
+            Assert.Null(error);
+            Assert.Equal(WordFibVersion.Word97, fib!.Version);
+            Assert.Empty(fib.Notes);
+        }
+
+        /// <summary>nFibNew 0x010C with cswNew non-zero is Word 2003, and the name follows nFibNew (2.5.14).</summary>
+        [Fact]
+        public void NamesWord2003FromNFibNew()
+        {
+            var (fib, _) = FibReader.Read(BuildFib(nFib: 0x00C1, cbRgFcLcb: 0x88, cswNew: 1, nFibNew: 0x010C));
+
+            Assert.Equal(WordFibVersion.Word2003, fib!.Version);
+            Assert.Equal("0x010C", fib.NFibNew);
+        }
+
+        /// <summary>A version value that no row lists is Unknown, and the raw value is kept.</summary>
+        [Fact]
+        public void UnlistedVersionIsUnknownWithRawValue()
+        {
+            var (fib, _) = FibReader.Read(BuildFib(nFib: 0x00C1, cbRgFcLcb: 0x88, cswNew: 1, nFibNew: 0x0999));
+
+            Assert.Equal(WordFibVersion.Unknown, fib!.Version);
+            Assert.Equal("0x0999", fib.NFibNew);
+        }
+
+        /// <summary>The second flag byte gives fWord97Saved (bit 4) and fWord2000Saved (bit 5), and csw, cslw and nFibBack are read.</summary>
+        [Fact]
+        public void ReadsSavedFlagsAndSizes()
+        {
+            var data = BuildFib(nFib: 0x0101);
+            data[0x13] = 0x30;
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(0x0C), 0x00BF);
+            BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(62), 22);
+
+            var (fib, _) = FibReader.Read(data);
+
+            Assert.True(fib!.FWord97Saved);
+            Assert.True(fib.FWord2000Saved);
+            Assert.Equal(14, fib.Csw);
+            Assert.Equal(22, fib.Cslw);
+            Assert.Equal("0x00BF", fib.NFibBack);
+        }
+
+        /// <summary>The 16-bit value at 0x5BC is read when the stream reaches it, and is null when it does not.</summary>
+        [Fact]
+        public void ReadsNFibAt0x5BCOnlyWhenPresent()
+        {
+            var wide = new byte[0x5C0];
+            BuildFib(nFib: 0x0101).CopyTo(wide, 0);
+            BinaryPrimitives.WriteUInt16LittleEndian(wide.AsSpan(0x5BC), 0x0101);
+
+            var (withValue, _) = FibReader.Read(wide);
+            var (withoutValue, _) = FibReader.Read(BuildFib(nFib: 0x0101));
+
+            Assert.Equal("0x0101", withValue!.NFibAt0x5BC);
+            Assert.Null(withoutValue!.NFibAt0x5BC);
         }
 
         // Builds a sttbf (2.9.290) holding the given names.
