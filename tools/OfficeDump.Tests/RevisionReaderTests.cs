@@ -31,8 +31,8 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(sample);
 
             Assert.Null(report.Error);
-            var insertions = report.Revisions.Where(r => r.Kind == "insertion").ToList();
-            var deletions = report.Revisions.Where(r => r.Kind == "deletion").ToList();
+            var insertions = report.Revisions!.Where(r => r.Kind == "insertion").ToList();
+            var deletions = report.Revisions!.Where(r => r.Kind == "deletion").ToList();
 
             // 8 text insertions and 1 paragraph mark, which LibreOffice writes as a separate w:ins (9 in DOCX).
             Assert.Equal(9, insertions.Count);
@@ -56,7 +56,7 @@ namespace OfficeDump.Tests
 
             var report = OleDumper.Dump(sample);
 
-            Assert.Empty(report.Revisions);
+            Assert.Empty(report.Revisions!);
         }
 
         private static string? FindFromRepoRoot(string relative)

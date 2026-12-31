@@ -19,7 +19,7 @@ So there is no spec to summarise. The notes below come from third-party sources,
 
 ## What the dump does
 
-- The dump recognises a Publisher file by a `Contents` stream and reports `format: "publisher"` and `publisherVersion` ("2000" or "2002", from the magic bytes above).
+- The dump recognises a Publisher file by a `Contents` stream and reports `format: "publisher"`, `publisherVersion` (`Publisher2000`, `Publisher2002`, or `Unknown`), and `publisherVersionRaw` (the byte, for example `0x22`), from the magic bytes above. See `docs/formats/ms-doc/fib-versions.md` for the naming convention.
 - The content is not parsed. The report carries a note saying so.
 - Samples in POI `test-data/publisher` (21 valid files) all report 2000 or 2002. Three fuzzer inputs are damaged and report an error.
 

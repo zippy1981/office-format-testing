@@ -26,12 +26,14 @@ namespace OfficeDump
         /// <summary>Gets the tracked insertions and deletions of the main document, in document order.</summary>
         [JsonPropertyName("revisions")]
         [JsonInclude]
-        public List<Revision> Revisions { get; private set; } = new List<Revision>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<Revision>? Revisions { get; private set; } = new List<Revision>();
 
         /// <summary>Gets the comments of the main document, in document order.</summary>
         [JsonPropertyName("comments")]
         [JsonInclude]
-        public List<Comment> Comments { get; private set; } = new List<Comment>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<Comment>? Comments { get; private set; } = new List<Comment>();
 
         /// <summary>Gets the notes about the file as a whole, such as a workbook record that could not be read.</summary>
         [JsonPropertyName("notes")]
@@ -41,11 +43,16 @@ namespace OfficeDump
         /// <summary>Gets the presentation comments of a .ppt file, in stream order.</summary>
         [JsonPropertyName("slideComments")]
         [JsonInclude]
-        public List<SlideComment> SlideComments { get; private set; } = new List<SlideComment>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SlideComment>? SlideComments { get; private set; } = new List<SlideComment>();
 
-        /// <summary>Gets or sets the Publisher version ("2000" or "2002") read from the Contents header, or null.</summary>
+        /// <summary>Gets or sets the Publisher version name read from the Contents header, or null.</summary>
         [JsonPropertyName("publisherVersion")]
-        public string? PublisherVersion { get; set; }
+        public PublisherVersion? PublisherVersion { get; set; }
+
+        /// <summary>Gets or sets the raw version byte from the Contents header (for example "0x22"), or null.</summary>
+        [JsonPropertyName("publisherVersionRaw")]
+        public string? PublisherVersionRaw { get; set; }
 
         /// <summary>Gets or sets the main document body as segments, when the annotated body mode is asked for. Mutually exclusive with <see cref="Body"/>.</summary>
         [JsonPropertyName("annotatedBody")]
@@ -63,10 +70,20 @@ namespace OfficeDump
         /// <summary>Gets the cell comments of an .xls workbook, in stream order.</summary>
         [JsonPropertyName("cellComments")]
         [JsonInclude]
-        public List<CellComment> CellComments { get; private set; } = new List<CellComment>();
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<CellComment>? CellComments { get; private set; } = new List<CellComment>();
 
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
         public FibInfo? Fib { get; set; }
+
+        /// <summary>Removes the four lists that hold body-level content, so a headers-only dump does not carry them.</summary>
+        public void RemoveContentLists()
+        {
+            this.Revisions = null;
+            this.Comments = null;
+            this.SlideComments = null;
+            this.CellComments = null;
+        }
     }
 }

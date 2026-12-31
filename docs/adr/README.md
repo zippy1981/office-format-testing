@@ -30,7 +30,8 @@ ADRs capture significant decisions. They explain why, not just what.
 | Platform | [PLT-0003](platform/PLT-0003-warnings-as-errors-and-analyzers.md) | Warnings as errors and code analyzers for tools/ | Accepted | 2026-12-25 |
 | Platform | [PLT-0004](platform/PLT-0004-dump-output-formats.md) | Dump output formats and the importer | Accepted | 2026-12-25 |
 | Platform | [PLT-0005](platform/PLT-0005-stdio-mcp-server-without-sdk.md) | STDIO MCP server without an SDK | Accepted | 2026-12-25 |
-| Platform | [PLT-0006](platform/PLT-0006-json-schema-from-the-model.md) | JSON Schema generated from the dump model | Accepted | 2026-12-25 |
+| Platform | [PLT-0006](platform/PLT-0006-json-schema-from-the-model.md) | JSON Schema generated from the dump model | Superseded | 2026-12-25 |
 | Platform | [PLT-0007](platform/PLT-0007-annotated-body-mode.md) | Annotated body mode for revisions and comments | Accepted | 2026-12-25 |
 | Platform | [PLT-0009](platform/PLT-0009-word-6-95-text-only.md) | Read Word 6.0 and Word 95 files for their FIB and text only | Accepted | 2026-12-26 |
 | Platform | [PLT-0010](platform/PLT-0010-matrix-config-and-overrides.md) | Matrix tolerances in a checked-in config, with local and environment overrides | Accepted | 2026-12-28 |
+| Platform | [PLT-0011](platform/PLT-0011-headers-only-omits-content-keys.md) | Headers-only dumps omit the body-level keys | Accepted | 2026-12-28 |

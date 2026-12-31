@@ -26,7 +26,8 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(sample);
 
             Assert.Equal("publisher", report.Format);
-            Assert.Equal("2002", report.PublisherVersion);
+            Assert.Equal(PublisherVersion.Publisher2002, report.PublisherVersion);
+            Assert.Equal("0x2C", report.PublisherVersionRaw);
             Assert.Null(report.Error);
             Assert.Contains(report.Notes, n => n.Contains("not parsed", System.StringComparison.Ordinal));
         }
@@ -43,7 +44,8 @@ namespace OfficeDump.Tests
 
             var report = OleDumper.Dump(sample);
 
-            Assert.Equal("2000", report.PublisherVersion);
+            Assert.Equal(PublisherVersion.Publisher2000, report.PublisherVersion);
+            Assert.Equal("0x22", report.PublisherVersionRaw);
         }
 
         /// <summary>A damaged Publisher file is reported as an error, not a crash.</summary>
