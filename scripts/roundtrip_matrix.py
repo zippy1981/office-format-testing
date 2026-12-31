@@ -25,6 +25,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from matrix_common import ok_line, skip_line
+
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "corpus" / "files"
 OUT = ROOT / "artifacts" / "roundtrip"
@@ -94,6 +96,7 @@ def comment_list(report: dict) -> list:
 def run_binary(rows_out: list) -> None:
     for src in sorted(p for p in CORPUS.rglob("*") if p.suffix.lower() in BINARY_PATHS):
         name = f"{src.parent.name}__{src.stem}"
+        key = src.relative_to(CORPUS).as_posix()
         work = OUT / name
         work.mkdir(parents=True, exist_ok=True)
         row = {"file": str(src.relative_to(ROOT)), "orig_status": ""}
@@ -104,7 +107,7 @@ def run_binary(rows_out: list) -> None:
             row["orig_status"] = "unreadable"
             row["orig_error"] = (orig or {}).get("error", "no output")
             rows_out.append(row)
-            print(name, "unreadable", flush=True)
+            skip_line(key, "OfficeDump could not read it: " + (orig or {}).get("error", "no output"))
             continue
         row["orig_status"] = "ok"
         o_comments = comment_list(orig)
@@ -131,7 +134,16 @@ def run_binary(rows_out: list) -> None:
                 f"{label}_authors_equal": sorted(a for a, _ in f_comments) == sorted(a for a, _ in o_comments),
             })
         rows_out.append(row)
-        print(name, row.get("A_status"), row.get("B_status"), flush=True)
+        report_status(key, row)
+
+
+def report_status(key: str, row: dict) -> None:
+    """OK when both round trips ran, otherwise a yellow skip naming the step that did not run."""
+    a, b = row.get("A_status"), row.get("B_status")
+    if a == "ok" and b == "ok":
+        ok_line(key, "A (xlsx/pptx) and B (ods/odp) round trips ran")
+    else:
+        skip_line(key, f"round trip not run: A {a}, B {b}")
 
 
 def main() -> int:
@@ -145,6 +157,7 @@ def main() -> int:
     rows = []
     for src in sorted(CORPUS.rglob("*.doc")):
         name = f"{src.parent.name}__{src.stem}"
+        key = src.relative_to(CORPUS).as_posix()
         work = OUT / name
         work.mkdir()
         row = {"file": str(src.relative_to(ROOT)), "orig_status": "", "path": ""}
@@ -156,12 +169,12 @@ def main() -> int:
             row["orig_status"] = "unreadable"
             row["orig_error"] = (orig or {}).get("error", "no output")
             rows.append(row)
-            print(name, "unreadable", flush=True)
+            skip_line(key, "OfficeDump could not read it: " + (orig or {}).get("error", "no output"))
             continue
         if (orig.get("fib") or {}).get("fEncrypted"):
             row["orig_status"] = "encrypted"
             rows.append(row)
-            print(name, "encrypted", flush=True)
+            skip_line(key, "encrypted; the round trip is not run")
             continue
         row["orig_status"] = "ok"
         (work / "orig.json").write_text(json.dumps(orig, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -201,7 +214,7 @@ def main() -> int:
                 f"{label}_comments_equal": comment_key(report) == o_comments,
             })
         rows.append(row)
-        print(name, row.get("A_status"), row.get("B_status"), flush=True)
+        report_status(key, row)
 
     fields = ["file", "orig_status", "orig_error", "orig_ins", "orig_del", "orig_comments",
               "A_status", "A_mid_ins", "A_mid_del", "A_ins", "A_del", "A_comments", "A_body_equal", "A_comments_equal",
