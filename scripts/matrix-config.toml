@@ -111,7 +111,7 @@ reason = "pandoc's ODT reader drops the tracked deletion text (see KNOWN_ODT_NO_
 
 [text_similarity."abiword/fields.doc"]
 odt = 0.9239
-antiword = 0.8812
+antiword = 0.8817
 reason = "Pinned at the value seen on the dev container and on CI (antiword 0.37, Ubuntu package). The difference from the earlier 0.8817 is not analysed yet."
 
 [text_similarity."abiword/long_footnote.doc"]
