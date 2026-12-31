@@ -1,0 +1,140 @@
+diff --git a/sw/source/filter/ww8/wrtww8.cxx b/sw/source/filter/ww8/wrtww8.cxx
+index c33d3cdc94eb..75e522a43a1d 100644
+--- a/sw/source/filter/ww8/wrtww8.cxx
++++ b/sw/source/filter/ww8/wrtww8.cxx
+@@ -17,6 +17,7 @@
+  *   the License at http://www.apache.org/licenses/LICENSE-2.0 .
+  */
+
++#include <cstdlib>
+ #include <memory>
+ #include <iostream>
+
+@@ -3580,11 +3581,18 @@ bool SwWW8Writer::InitStd97CodecUpdateMedium( ::msfilter::MSCodec_Std97& rCodec
+     return aEncryptionData.hasElements();
+ }
+
++// PROTOTYPE (L1): LO_WW8_WORD97=1 writes the Word 97 FIB and Dop. Not for upstream as is.
++static bool PrototypeWord97()
++{
++    const char* pEnv = std::getenv("LO_WW8_WORD97");
++    return pEnv != nullptr && pEnv[0] == '1';
++}
++
+ ErrCode WW8Export::ExportDocument_Impl()
+ {
+     PrepareStorage();
+
+-    m_pFib.reset(new WW8Fib(8, m_bDot));
++    m_pFib.reset(new WW8Fib(8, m_bDot, PrototypeWord97()));
+
+     rtl::Reference<SotStorageStream> xWwStrm(GetWriter().GetStorage().OpenSotStream(m_aMainStg));
+     if (!xWwStrm->IsWritable())
+@@ -3731,6 +3739,15 @@ ErrCode WW8Export::ExportDocument_Impl()
+     done:;
+     }
+
++    // PROTOTYPE (L1): Word 97 pads the WordDocument stream to 4096 bytes, the OLE cutoff for the big block
++    // depot (the sample files are 4096 bytes). antiword refuses a shorter WordDocument stream.
++    if (m_pFib && m_pFib->m_nFib == 0x00C1 && xWwStrm->TellEnd() < 4096)
++    {
++        const sal_uInt64 nEnd = xWwStrm->TellEnd();
++        xWwStrm->Seek(STREAM_SEEK_TO_END);
++        SwWW8Writer::FillCount(*xWwStrm, 4096 - nEnd);
++    }
++
+     m_pGrf.reset();
+     m_pMagicTable.reset();
+     m_pFieldFootnote.reset();
+diff --git a/sw/source/filter/ww8/ww8scan.cxx b/sw/source/filter/ww8/ww8scan.cxx
+index d0ed72d6edc2..78891aa5edf3 100644
+--- a/sw/source/filter/ww8/ww8scan.cxx
++++ b/sw/source/filter/ww8/ww8scan.cxx
+@@ -6270,7 +6270,7 @@ WW8Fib::WW8Fib(SvStream& rSt, sal_uInt8 nWantedVersion, sal_uInt32 nOffset):
+     }
+ }
+
+-WW8Fib::WW8Fib(sal_uInt8 nVer, bool bDot):
++WW8Fib::WW8Fib(sal_uInt8 nVer, bool bDot, bool bWord97):
+     m_nVersion(nVer), m_fDot(false), m_fGlsy(false), m_fComplex(false), m_fHasPic(false), m_cQuickSaves(0),
+     m_fEncrypted(false), m_fWhichTableStm(false), m_fReadOnlyRecommended(false),
+     m_fWriteReservation(false), m_fExtChar(false), m_fFarEast(false), m_fObfuscated(false),
+@@ -6295,6 +6295,15 @@ WW8Fib::WW8Fib(sal_uInt8 nVer, bool bDot):
+         m_fExtChar = true;
+         m_fWord97Saved = m_fWord2000Saved = true;
+
++        if (bWord97)
++        {
++            // Word 97 layout (MS-DOC 2.5.2, 2.5.3): nFib 0x00C1, cbRgFcLcb 93, and only the Word 97 flags.
++            m_nFib = 0x00C1;
++            m_cfclcb = 93;
++            m_fWord2000Saved = false;
++            m_fcMin = 0x400; // Word 97 puts the text after a 1024-byte FIB (the sample files have fcMin 0x400)
++        }
++
+         // Just a fancy way to write 'Caolan80'.
+         m_wMagicCreated = 0x6143;
+         m_wMagicRevised = 0x6C6F;
+@@ -6418,9 +6427,11 @@ void WW8Fib::Write(SvStream& rStrm)
+
+     size_t nUnencryptedHdr = bVer8 ? 0x44 : 0x24;
+
+-    std::unique_ptr<sal_uInt8[]> pDataPtr( new sal_uInt8[ m_fcMin - nUnencryptedHdr ] );
++    // The buffer is at least 0x800 bytes, because the table writes below run past 0x400; only fcMin bytes are written.
++    const size_t nFibBufLen = std::max<size_t>(m_fcMin, 0x800) - nUnencryptedHdr;
++    std::unique_ptr<sal_uInt8[]> pDataPtr( new sal_uInt8[ nFibBufLen ] );
+     sal_uInt8 *pData = pDataPtr.get();
+-    memset( pData, 0, m_fcMin - nUnencryptedHdr );
++    memset( pData, 0, nFibBufLen );
+
+     m_cbMac = rStrm.TellEnd();
+
+@@ -6463,6 +6474,7 @@ void WW8Fib::Write(SvStream& rStrm)
+ // end of the insertion for WW8
+
+     // Marke: "rgfclcb" Beginning of array of FC/LCB pairs.
++    sal_uInt8* const pPairsStart = pData;
+     Set_UInt32( pData, m_fcStshfOrig );
+     Set_UInt32( pData, m_lcbStshfOrig );
+     Set_UInt32( pData, m_fcStshf );
+@@ -6648,6 +6660,14 @@ void WW8Fib::Write(SvStream& rStrm)
+         Set_UInt32( pData, 0);
+     }
+
++    // PROTOTYPE (L1): a Word 97 FIB has 93 FC/LCB pairs. The pairs after them are zeroed, so that the
++    // cswNew field that follows them reads as 0 (2.5.14), as it does in Word 97 output.
++    if (8 == m_nVersion && m_nFib == 0x00C1)
++    {
++        sal_uInt8* const pEnd = pDataPtr.get() + nFibBufLen;
++        memset(pPairsStart + 93 * 8, 0, pEnd - (pPairsStart + 93 * 8));
++    }
++
+     rStrm.WriteBytes(pDataPtr.get(), m_fcMin - nUnencryptedHdr);
+ }
+
+@@ -8043,7 +8063,11 @@ sal_uInt32 WW8Dop::GetCompatibilityOptions2() const
+ void WW8Dop::Write(SvStream& rStrm, WW8Fib& rFib) const
+ {
+     const int nMaxDopLen = 610;
+-    sal_uInt32 nLen = 8 == rFib.m_nVersion ? nMaxDopLen : 84;
++    // Word 2000 and later (nFib 0x00D9 or more) write the 610-byte Dop. Word 97 (nFib 0x00C1) writes 500 bytes:
++    // the Word 97 sample and the Word 97 test documents have lcbDop 500 (FibRgFcLcb97 pair 31).
++    sal_uInt32 nLen = 84;
++    if (8 == rFib.m_nVersion)
++        nLen = rFib.m_nFib >= 0x00D9 ? nMaxDopLen : 500;
+     rFib.m_fcDop =  rStrm.Tell();
+     rFib.m_lcbDop = nLen;
+
+diff --git a/sw/source/filter/ww8/ww8scan.hxx b/sw/source/filter/ww8/ww8scan.hxx
+index c40b8962d796..3ff63cff2d6e 100644
+--- a/sw/source/filter/ww8/ww8scan.hxx
++++ b/sw/source/filter/ww8/ww8scan.hxx
+@@ -1529,7 +1529,7 @@ public:
+     sal_uInt16 m_nFib_actual = 0; // 0x05bc #i56856#
+
+     WW8Fib(SvStream& rStrm, sal_uInt8 nWantedVersion,sal_uInt32 nOffset=0);
+-    explicit WW8Fib(sal_uInt8 nVersion, bool bDot = false);
++    explicit WW8Fib(sal_uInt8 nVersion, bool bDot = false, bool bWord97 = false);
+
+     void WriteHeader(SvStream& rStrm);
+     void Write(SvStream& rStrm);
