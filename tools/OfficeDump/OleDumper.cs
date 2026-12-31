@@ -28,6 +28,10 @@ namespace OfficeDump
                 // The four lists of body-level content are left out of the output, not left empty.
                 report.RemoveContentLists();
             }
+            else
+            {
+                report.InitContentLists();
+            }
 
             try
             {

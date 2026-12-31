@@ -99,6 +99,7 @@ namespace OfficeDump.Tests
         {
             var format = Parse(name);
             var original = new Report { File = "x.doc" };
+            original.InitContentLists();
             original.Revisions!.Add(new Revision
             {
                 Kind = "insertion",
