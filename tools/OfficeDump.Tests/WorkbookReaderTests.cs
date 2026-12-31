@@ -37,10 +37,10 @@ namespace OfficeDump.Tests
             Assert.Equal("excel", report.Format);
             Assert.Null(report.Error);
             Assert.Empty(report.Notes);
-            Assert.Equal(SimpleCells, report.CellComments.Select(c => c.Cell).ToArray());
-            Assert.Equal(SimpleTexts, report.CellComments.Select(c => c.Text).ToArray());
-            Assert.All(report.CellComments, c => Assert.Equal("Yegor Kozlov", c.Author));
-            Assert.All(report.CellComments, c => Assert.Equal("Sheet1", c.Sheet));
+            Assert.Equal(SimpleCells, report.CellComments!.Select(c => c.Cell).ToArray());
+            Assert.Equal(SimpleTexts, report.CellComments!.Select(c => c.Text).ToArray());
+            Assert.All(report.CellComments!, c => Assert.Equal("Yegor Kozlov", c.Author));
+            Assert.All(report.CellComments!, c => Assert.Equal("Sheet1", c.Sheet));
         }
 
         /// <summary>comments.xls: comments on A1, A3, and A4, by Sven Nissel. LibreOffice shows the cells and texts.</summary>
@@ -55,9 +55,9 @@ namespace OfficeDump.Tests
 
             var report = OleDumper.Dump(sample);
 
-            Assert.Equal(SecondCells, report.CellComments.Select(c => c.Cell).ToArray());
-            Assert.All(report.CellComments, c => Assert.Equal("Sven Nissel", c.Author));
-            Assert.Equal("comment top row1 (index0)\n", report.CellComments[0].Text);
+            Assert.Equal(SecondCells, report.CellComments!.Select(c => c.Cell).ToArray());
+            Assert.All(report.CellComments!, c => Assert.Equal("Sven Nissel", c.Author));
+            Assert.Equal("comment top row1 (index0)\n", report.CellComments![0].Text);
         }
 
         /// <summary>A Word file is not read as a workbook, and has no cell comments.</summary>
@@ -73,7 +73,7 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(sample);
 
             Assert.Equal("word", report.Format);
-            Assert.Empty(report.CellComments);
+            Assert.Empty(report.CellComments!);
         }
 
         private static string? FindFromRepoRoot(string relative)

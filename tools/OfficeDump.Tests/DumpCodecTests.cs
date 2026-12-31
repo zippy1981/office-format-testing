@@ -99,7 +99,7 @@ namespace OfficeDump.Tests
         {
             var format = Parse(name);
             var original = new Report { File = "x.doc" };
-            original.Revisions.Add(new Revision
+            original.Revisions!.Add(new Revision
             {
                 Kind = "insertion",
                 Author = " ",
@@ -110,7 +110,7 @@ namespace OfficeDump.Tests
 
             var read = DumpCodec.Read(DumpCodec.Write(original, format), format);
 
-            Assert.Equal("\rAdding something else for tracked changes", read.Revisions[0].Text);
+            Assert.Equal("\rAdding something else for tracked changes", read.Revisions![0].Text);
         }
 
         /// <summary>Malformed input is reported as FormatException, not as a crash.</summary>

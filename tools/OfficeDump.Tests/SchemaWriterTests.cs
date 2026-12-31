@@ -34,8 +34,16 @@ namespace OfficeDump.Tests
 
             Assert.False(schema["additionalProperties"]!.GetValue<bool>());
             var required = schema["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
-            Assert.Contains("revisions", required);
             Assert.Contains("file", required);
+            Assert.DoesNotContain("revisions", required);
+
+            // A full dump has the content keys; a headers-only dump has none. One of the two branches must hold.
+            var branches = schema["oneOf"]!.AsArray();
+            Assert.Equal(2, branches.Count);
+            var fullRequired = branches[0]!["required"]!.AsArray().Select(n => n!.GetValue<string>()).ToArray();
+            Assert.Contains("revisions", fullRequired);
+            Assert.Contains("cellComments", fullRequired);
+            Assert.False(branches[1]!["properties"]!["revisions"]!.GetValue<bool>());
         }
 
         /// <summary>The body is plain or annotated, never both: the schema forbids a dump that has both keys.</summary>

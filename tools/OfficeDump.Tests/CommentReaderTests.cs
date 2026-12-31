@@ -27,8 +27,8 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(sample);
 
             Assert.Null(report.Error);
-            Assert.Equal(NestedTexts, report.Comments.Select(c => c.Text).ToArray());
-            Assert.Equal(NestedAuthors, report.Comments.Select(c => c.Author).ToArray());
+            Assert.Equal(NestedTexts, report.Comments!.Select(c => c.Text).ToArray());
+            Assert.Equal(NestedAuthors, report.Comments!.Select(c => c.Author).ToArray());
         }
 
         /// <summary>MarkAuthorsTable.doc has three comments. Two authors have a single-space name, which must survive.</summary>
@@ -43,10 +43,10 @@ namespace OfficeDump.Tests
 
             var report = OleDumper.Dump(sample);
 
-            Assert.Equal(3, report.Comments.Count);
-            Assert.Equal("Ryan Lauck", report.Comments[0].Author);
-            Assert.Equal(" ", report.Comments[1].Author);
-            Assert.Equal("Who are the Project Managers?", report.Comments[1].Text);
+            Assert.Equal(3, report.Comments!.Count);
+            Assert.Equal("Ryan Lauck", report.Comments![0].Author);
+            Assert.Equal(" ", report.Comments![1].Author);
+            Assert.Equal("Who are the Project Managers?", report.Comments![1].Text);
         }
 
         /// <summary>A file with no comments reads no comments and no notes about them.</summary>
@@ -61,7 +61,7 @@ namespace OfficeDump.Tests
 
             var report = OleDumper.Dump(sample);
 
-            Assert.Empty(report.Comments);
+            Assert.Empty(report.Comments!);
             Assert.DoesNotContain(report.Fib!.Notes, n => n.Contains("comment", System.StringComparison.OrdinalIgnoreCase));
         }
 

@@ -25,7 +25,7 @@ namespace OfficeDump.Tests
             Assert.Equal("powerpoint", report.Format);
             Assert.Null(report.Error);
             Assert.Empty(report.Notes);
-            var comment = Assert.Single(report.SlideComments);
+            var comment = Assert.Single(report.SlideComments!);
             Assert.Equal("Administrator", comment.Author);
             Assert.Equal("A", comment.Initials);
             Assert.Equal(1, comment.Index);
@@ -45,7 +45,7 @@ namespace OfficeDump.Tests
             var report = OleDumper.Dump(sample);
 
             Assert.Equal("word", report.Format);
-            Assert.Empty(report.SlideComments);
+            Assert.Empty(report.SlideComments!);
         }
 
         private static string? FindFromRepoRoot(string relative)

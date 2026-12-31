@@ -17,11 +17,11 @@ namespace OfficeDump
         // The two forms of the body. A dump carries at most one of them.
         private static readonly string[] BodyKeys = { "body", "annotatedBody" };
 
-        // Keys the dump always writes, because their values are never null.
-        private static readonly string[] RequiredReportKeys =
-        {
-            "file", "entries", "notes", "revisions", "comments", "cellComments", "slideComments",
-        };
+        // Keys the dump always writes, in every form.
+        private static readonly string[] RequiredReportKeys = { "file", "entries", "notes" };
+
+        // Keys a full dump writes (possibly as empty lists) and a headers-only dump leaves out (see OleDumper).
+        private static readonly string[] ContentKeys = { "revisions", "comments", "cellComments", "slideComments" };
 
         /// <summary>Builds the schema for <see cref="Report"/>, using the same JSON names and options as the dump.</summary>
         /// <returns>The schema as indented JSON.</returns>
@@ -45,6 +45,18 @@ namespace OfficeDump
                         obj["title"] = "OfficeDump report";
                         obj["description"] = "The output of office-dump for one file. Generated from the model; see PLT-0006.";
                         obj["required"] = JsonSerializer.SerializeToNode(RequiredReportKeys);
+
+                        // A full dump has the content keys; a headers-only dump has none of them. One branch applies to each.
+                        var full = new JsonObject { ["required"] = JsonSerializer.SerializeToNode(ContentKeys) };
+                        var headersOnly = new JsonObject();
+                        var forbidden = new JsonObject();
+                        foreach (var key in ContentKeys)
+                        {
+                            forbidden[key] = false;
+                        }
+
+                        headersOnly["properties"] = forbidden;
+                        obj["oneOf"] = new JsonArray(full, headersOnly);
 
                         // The body is one form or the other: plain (body) or annotated (annotatedBody), never both.
                         obj["not"] = new JsonObject { ["required"] = JsonSerializer.SerializeToNode(BodyKeys) };
