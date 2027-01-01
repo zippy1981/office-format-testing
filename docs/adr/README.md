@@ -39,3 +39,4 @@ ADRs capture significant decisions. They explain why, not just what.
 | Platform | [PLT-0009](platform/PLT-0009-word-6-95-text-only.md) | Read Word 6.0 and Word 95 files for their FIB and text only | Accepted | 2026-12-26 |
 | Platform | [PLT-0010](platform/PLT-0010-matrix-config-and-overrides.md) | Matrix tolerances in a checked-in config, with local and environment overrides | Accepted | 2026-12-28 |
 | Platform | [PLT-0011](platform/PLT-0011-headers-only-omits-content-keys.md) | Headers-only dumps omit the body-level keys | Accepted | 2026-12-28 |
+| Operational | [OP-9999](operational/OP-9999-throwaway-proof.md) | Throwaway proof | Proposed | 2027-01-01 |
