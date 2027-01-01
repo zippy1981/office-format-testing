@@ -6,7 +6,7 @@ Status: Phase 0 (scaffolding). See the plan in `docs/adr/platform/PLT-0001-confo
 
 ## Setup
 
-Open in the dev container (`.devcontainer/devcontainer.json`), or install LibreOffice, pandoc, Node 24, and pre-commit yourself.
+Open in the dev container (`.devcontainer/devcontainer.json`), or install LibreOffice, pandoc, Node 24, PowerShell 7.4 or later, and pre-commit yourself.
 
 ## Checks
 

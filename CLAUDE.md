@@ -5,7 +5,7 @@ Office file-format conformance testing: MCDF (OLE compound file), OOXML, and ODF
 ## Rules
 
 - Record significant decisions as ADRs in `docs/adr/` and update its index in the same change.
-- Accepted ADRs are immutable. Supersede them with a new ADR.
+- Accepted ADRs are immutable. Supersede them with a new ADR. The shared adr-governance check enforces this in CI and pre-commit.
 - Markdown must pass `markdownlint --dot '**/*.md'` (version pinned in `.devcontainer/post-create.sh`).
 - Work on a stacked branch per phase, using `gh stack`. Each PR is based on the previous phase.
 - Never commit downloaded sample documents without a recorded source and license.

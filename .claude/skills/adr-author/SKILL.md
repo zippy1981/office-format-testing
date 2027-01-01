@@ -14,12 +14,12 @@ Rules are in `docs/adr/README.md`. Templates are in `docs/adr/templates/`.
 3. Copy the template for the category, then fill in the header: date, status, supersedes, superseded by.
 4. Write Context, Decision, Alternatives Considered (at least two options with pros, cons, and the reason rejected), and Consequences.
 5. Add a row to the index table in `docs/adr/README.md` in the same change.
-6. Run markdownlint. Commit with the devcontainer-exec skill.
+6. Run markdownlint and `pre-commit run adr-governance --all-files`. Commit with the devcontainer-exec skill.
 
 ## Rules
 
 - A new ADR is `Proposed` until it is merged to `main`. On `main`, status must be `Accepted` or `Superseded`.
-- An accepted ADR is immutable. To reverse a decision, write a new ADR and change only the old one's status and `Superseded by` line.
+- An accepted ADR is immutable. To reverse a decision, write a new ADR, set the old one's status to `Superseded`, and link the new one in its `Superseded by` line. If only part of it changed, leave it `Accepted` and add an `**Amended by:** [ID](...)` line. CI rejects any other edit.
 - Every ADR has a `**Date:** YYYY-MM-DD` line.
 - Do not record a decision that has no alternative. If there is none, it is a note, not an ADR.
 
