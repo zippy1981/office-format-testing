@@ -13,7 +13,7 @@ Office file-format conformance testing: MCDF (OLE compound file), OOXML, and ODF
 
 ## Agents and skills
 
-- Agents (`.claude/agents/`): `ms-spec-reader` for MS-* spec research, `corpus-curator` for test documents and licenses, `office-dump-dev` for the OfficeDump tool.
+- Agents (`.claude/agents/`): `ms-spec-reader` for MS-* spec research, `corpus-curator` for test documents and licenses, `office-dump-dev` for the OfficeDump tool, `officedump-docs` for `tools/OfficeDump/README.md` (keeps it true to the CLI, the output keys and the exit codes).
 - Skills (`.claude/skills/`): `devcontainer-exec` (run and commit inside the container), `stacked-prs` (gh stack), `adr-author` (ADRs), `spec-section-summary` (one spec section).
 
 ## Dev environment
