@@ -27,13 +27,13 @@ namespace OfficeDump
         [JsonPropertyName("revisions")]
         [JsonInclude]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public List<Revision>? Revisions { get; private set; } = new List<Revision>();
+        public List<Revision>? Revisions { get; private set; }
 
         /// <summary>Gets the comments of the main document, in document order.</summary>
         [JsonPropertyName("comments")]
         [JsonInclude]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public List<Comment>? Comments { get; private set; } = new List<Comment>();
+        public List<Comment>? Comments { get; private set; }
 
         /// <summary>Gets the notes about the file as a whole, such as a workbook record that could not be read.</summary>
         [JsonPropertyName("notes")]
@@ -44,7 +44,7 @@ namespace OfficeDump
         [JsonPropertyName("slideComments")]
         [JsonInclude]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public List<SlideComment>? SlideComments { get; private set; } = new List<SlideComment>();
+        public List<SlideComment>? SlideComments { get; private set; }
 
         /// <summary>Gets or sets the Publisher version name read from the Contents header, or null.</summary>
         [JsonPropertyName("publisherVersion")]
@@ -71,11 +71,20 @@ namespace OfficeDump
         [JsonPropertyName("cellComments")]
         [JsonInclude]
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public List<CellComment>? CellComments { get; private set; } = new List<CellComment>();
+        public List<CellComment>? CellComments { get; private set; }
 
         /// <summary>Gets or sets the FIB fields, or null when the FIB could not be read.</summary>
         [JsonPropertyName("fib")]
         public FibInfo? Fib { get; set; }
+
+        /// <summary>Creates the four lists that hold body-level content. A full dump has them, possibly empty; a headers-only dump does not (PLT-0011).</summary>
+        public void InitContentLists()
+        {
+            this.Revisions = new List<Revision>();
+            this.Comments = new List<Comment>();
+            this.SlideComments = new List<SlideComment>();
+            this.CellComments = new List<CellComment>();
+        }
 
         /// <summary>Removes the four lists that hold body-level content, so a headers-only dump does not carry them.</summary>
         public void RemoveContentLists()

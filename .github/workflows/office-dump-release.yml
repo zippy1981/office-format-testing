@@ -40,7 +40,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --title "OfficeDump ${GITHUB_REF_NAME#tool-v}" --generate-notes || \
+          VERSION="${GITHUB_REF_NAME#tool-v}"
+          # A version with a hyphen (for example 0.2.0-preview.1) is a prerelease on GitHub.
+          PRERELEASE=""
+          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --title "OfficeDump $VERSION" --generate-notes $PRERELEASE || \
           gh release upload "$GITHUB_REF_NAME" artifacts/nupkg/*.nupkg --clobber
       - name: NuGet login (OIDC to a short-lived API key)
         if: ${{ vars.NUGET_USER != '' }}

@@ -6,7 +6,7 @@ Status: Phase 0 (scaffolding). See the plan in `docs/adr/platform/PLT-0001-confo
 
 ## Setup
 
-Open in the dev container (`.devcontainer/devcontainer.json`), or install LibreOffice, pandoc, antiword, Node 24, and pre-commit yourself.
+Open in the dev container (`.devcontainer/devcontainer.json`), or install LibreOffice, pandoc, antiword, Node 24, PowerShell 7.4 or later, and pre-commit yourself.
 
 The dev container also tries to install pandoc's nightly build to `/usr/local/bin/pandoc-nightly`. It needs a GitHub token (see [The pandoc nightly](#the-pandoc-nightly)). Without one, that step is skipped.
 

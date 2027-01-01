@@ -23,3 +23,10 @@ repos:
         exclude: ^corpus/files/
       - id: check-yaml
       - id: check-json
+
+  # Keep the version and the settings the same as in .github/workflows/adr-governance.yml. Needs pwsh.
+  - repo: https://github.com/kothar-hq/adr-governance
+    rev: v1.0.0
+    hooks:
+      - id: adr-governance
+        args: [-Format, categorized, -Category, 'operational=OP,platform=PLT,formats=FMT']

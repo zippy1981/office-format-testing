@@ -5,7 +5,7 @@ Office file-format conformance testing: MCDF (OLE compound file), OOXML, and ODF
 ## Rules
 
 - Record significant decisions as ADRs in `docs/adr/` and update its index in the same change.
-- Accepted ADRs are immutable. Supersede them with a new ADR.
+- Accepted ADRs are immutable. Supersede them with a new ADR. The shared adr-governance check enforces this in CI and pre-commit.
 - Markdown must pass `markdownlint --dot '**/*.md'` (version pinned in `.devcontainer/post-create.sh`).
 - Work on a stacked branch per phase, using `gh stack`. Each PR is based on the previous phase.
 - Never commit downloaded sample documents without a recorded source and license.
@@ -13,7 +13,7 @@ Office file-format conformance testing: MCDF (OLE compound file), OOXML, and ODF
 
 ## Agents and skills
 
-- Agents (`.claude/agents/`): `ms-spec-reader` for MS-* spec research, `corpus-curator` for test documents and licenses, `office-dump-dev` for the OfficeDump tool.
+- Agents (`.claude/agents/`): `ms-spec-reader` for MS-* spec research, `corpus-curator` for test documents and licenses, `office-dump-dev` for the OfficeDump tool, `officedump-docs` for `tools/OfficeDump/README.md` (keeps it true to the CLI, the output keys and the exit codes).
 - Skills (`.claude/skills/`): `devcontainer-exec` (run and commit inside the container), `stacked-prs` (gh stack), `adr-author` (ADRs), `spec-section-summary` (one spec section).
 
 ## Dev environment
