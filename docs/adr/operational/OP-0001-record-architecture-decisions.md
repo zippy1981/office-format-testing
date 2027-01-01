@@ -11,6 +11,8 @@ The project will make many decisions about format handling, tooling, and test de
 
 ## Decision
 
+This sentence rewrites an accepted decision.
+
 Significant decisions are recorded as ADRs in `docs/adr/`, using the categories and rules in `docs/adr/README.md`. Each ADR is one file, numbered within its category, and indexed in the same change.
 
 ## Alternatives Considered
