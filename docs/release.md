@@ -1,6 +1,6 @@
 # Releasing OfficeDump
 
-The tool is packed as a .NET tool, `OfficeDump` version 0.2.0-preview.1 in `tools/OfficeDump/OfficeDump.csproj`. The release workflow (`.github/workflows/office-dump-release.yml`) runs on a tag named `tool-v<version>`. It tests, packs, attaches the `.nupkg` to a GitHub release, and pushes it to NuGet.
+The tool is packed as a .NET tool, `OfficeDump` version 0.2.0 in `tools/OfficeDump/OfficeDump.csproj`. The release workflow (`.github/workflows/office-dump-release.yml`) runs on a tag named `tool-v<version>`. It tests, packs, attaches the `.nupkg` to a GitHub release, and pushes it to NuGet.
 
 The NuGet push uses **Trusted Publishing**: GitHub's OIDC token is exchanged for a short-lived API key. No long-lived key is stored in the repository. See [Trusted Publishing on nuget.org](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing).
 
