@@ -17,11 +17,15 @@
 # Pandoc and LibreOffice are both baselines. check() fails the run on any difference that is not listed in the
 # known differences in scripts/matrix-config.toml, each with its reason. PANDOC_BIN selects the pandoc binary (default: pandoc).
 # Settings and overrides are described in matrix_common.py.
+# --nightly runs pandoc from the nightly build instead: install it with scripts/install-pandoc-nightly.sh, which puts it
+# at /usr/local/bin/pandoc-nightly (PANDOC_NIGHTLY_BIN overrides the path).
 # Outputs go to artifacts/pandoc (gitignored). Corpus files are only passed to soffice and pandoc as data.
 
+import argparse
 import csv
 import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -38,6 +42,7 @@ CFG, CONFIG_SOURCES = load_config()
 CORPUS = ROOT / "corpus" / "files"
 OUT = ROOT / "artifacts" / "pandoc"
 CACHE = ROOT / "artifacts" / "pandoc-cache.json"
+NIGHTLY = os.environ.get("PANDOC_NIGHTLY_BIN", "/usr/local/bin/pandoc-nightly")
 SPAN_CLASSES = ("insertion", "deletion", "paragraph-insertion", "paragraph-deletion", "comment-start")
 
 # Settings and known tolerances come from scripts/matrix-config.toml (see matrix_common.py for the layers).
@@ -230,7 +235,21 @@ def report(key: str, row: dict) -> None:
         skip_line(key, status)
 
 
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Pandoc test matrix for the Word corpus (see docs/conversion/pandoc-matrix.md).")
+    parser.add_argument("--nightly", action="store_true",
+                        help="run pandoc from the nightly build (scripts/install-pandoc-nightly.sh)")
+    return parser.parse_args()
+
+
 def main() -> int:
+    global PANDOC
+    args = parse_args()
+    if args.nightly:
+        if shutil.which(NIGHTLY) is None:
+            print(f"error: {NIGHTLY} is not installed; run scripts/install-pandoc-nightly.sh first", file=sys.stderr)
+            return 2
+        PANDOC = NIGHTLY
     if OUT.exists():
         shutil.rmtree(OUT)
     OUT.mkdir(parents=True)

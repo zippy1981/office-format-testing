@@ -83,21 +83,21 @@ reason = "LibreOffice's text export omits footnote and endnote bodies and shows 
 
 [text_similarity."pandoc/symbols.doc"]
 docx = 0.9291
-reason = "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text shows the font codes (abgd). The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+reason = "Symbol-font characters: pandoc's DOCX path maps them to Greek letters and symbols. LibreOffice's text shows the font codes (abgd). The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). Pandoc 3.1.3 and LibreOffice 24.2.7.2, the dev container's versions before it moved to Ubuntu 26.04, gave a different value; the cause is not analysed."
 
 [text_similarity."pandoc/images.doc"]
 docx = 0.8613
-reason = "Images: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+reason = "Images: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). Pandoc 3.1.3 and LibreOffice 24.2.7.2, the dev container's versions before it moved to Ubuntu 26.04, gave a different value; the cause is not analysed."
 
 [text_similarity."pandoc/textbox.doc"]
 docx = 0.7674
-reason = "Text boxes: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed."
+reason = "Text boxes: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). Pandoc 3.1.3 and LibreOffice 24.2.7.2, the dev container's versions before it moved to Ubuntu 26.04, gave a different value; the cause is not analysed."
 
 [text_similarity."pandoc/tables.doc"]
 docx = 0.9266
 odt = 0.9074
 antiword = 0.9219
-reason = "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader keeps them. The DOCX value: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). The dev container's versions (pandoc 3.1.3, LibreOffice 24.2.7.2) give a different value; the cause is not analysed. The antiword value is pinned without analysis."
+reason = "pandoc's ODT reader drops the content of table:table-header-rows (the header rows). The DOCX reader keeps them. The DOCX value: The pin is the value from CI (pandoc 3.7.0.2, LibreOffice 26.2.7.3). Pandoc 3.1.3 and LibreOffice 24.2.7.2, the dev container's versions before it moved to Ubuntu 26.04, gave a different value; the cause is not analysed. The antiword value is pinned without analysis."
 
 [text_similarity."pandoc/word95-lists.doc"]
 docx = 0.8755
