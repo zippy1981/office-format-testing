@@ -1,0 +1,349 @@
+From: antiword small-stream fix (draft, not submitted upstream)
+Subject: [PATCH] Read a WordDocument stream under 4096 bytes from the Small Block Depot
+
+antiword 0.37 refuses a Word file whose WordDocument stream is under MIN_SIZE_FOR_BBD_USE (4096 bytes)
+with "the text stream of this file is too small to handle". MS-CFB puts a stream that size in the
+Small Block Depot, and antiword already reads small streams that way for the table stream (64-byte
+blocks, ulDepotOffset). The refusal was the only thing in the way for the WordDocument stream, except that
+its readers hard-coded 512-byte blocks.
+
+This patch chooses the WordDocument stream's depot and block size once, in wordole.c (vSetWordDocDepot),
+and the readers use it: the header, the text blocks (bAddTextBlocks), the data blocks (bAddDataBlocks), the
+FKP pages in prop8.c, and the block-list rounding (vSplitBlockList). The Big Block Depot path is unchanged.
+Word 6 and 7 files with a small WordDocument stream are still refused (their readers are not changed).
+
+Tested on antiword 0.37 (upstream and with the Debian 0.37-17 patches applied): every Word file that exited
+0 before gives identical output; files that the refusal blocked now read, and their text matches LibreOffice's
+(see docs/conversion/antiword-small-stream.md).
+---
+diff -ruN orig/antiword-0.37/antiword.h patched/antiword.h
+--- a/antiword.h	2005-07-06 17:46:22.000000000 +0000
++++ b/antiword.h	2027-01-01 15:11:58.412545544 +0000
+@@ -296,6 +296,10 @@
+ extern void	vDestroySmallBlockList(void);
+ extern BOOL	bCreateSmallBlockList(ULONG, const ULONG *, size_t);
+ extern ULONG	ulDepotOffset(ULONG, size_t);
++extern void	vSetWordDocDepot(const ULONG *, size_t, size_t);
++extern const ULONG *aulGetWordDocDepot(void);
++extern size_t	tGetWordDocDepotLen(void);
++extern size_t	tGetWordDocBlockSize(void);
+ /* dib2eps & dib2sprt.c */
+ extern BOOL	bTranslateDIB(diagram_type *,
+ 			FILE *, ULONG, const imagedata_type *);
+@@ -347,12 +351,12 @@
+ extern void	vDestroyDiagram(diagram_type *);
+ #endif /* __riscos */
+ /* finddata.c */
+-extern BOOL	bAddDataBlocks(ULONG , ULONG, ULONG, const ULONG *, size_t);
++extern BOOL	bAddDataBlocks(ULONG , ULONG, ULONG, const ULONG *, size_t, size_t);
+ extern BOOL	bGet6DocumentData(FILE *, ULONG,
+ 				const ULONG *, size_t, const UCHAR *);
+ /* findtext.c */
+ extern BOOL	bAddTextBlocks(ULONG , ULONG, BOOL,
+-				USHORT, ULONG, const ULONG *, size_t);
++				USHORT, ULONG, const ULONG *, size_t, size_t);
+ extern BOOL	bGet6DocumentText(FILE *, BOOL, ULONG,
+ 				const ULONG *, size_t, const UCHAR *);
+ extern BOOL	bGet8DocumentText(FILE *, const pps_info_type *,
+diff -ruN orig/antiword-0.37/blocklist.c patched/blocklist.c
+--- a/blocklist.c	2005-09-20 19:11:38.000000000 +0000
++++ b/blocklist.c	2027-01-01 15:11:58.413435098 +0000
+@@ -411,14 +411,14 @@
+ 		     pCurr != NULL;
+ 		     pCurr = pCurr->pNext) {
+ 			if (pCurr->pNext != NULL &&
+-			    pCurr->tInfo.ulLength % BIG_BLOCK_SIZE != 0) {
++			    pCurr->tInfo.ulLength % tGetWordDocBlockSize() != 0) {
+ 				DBG_DEC(tIndex);
+ 				DBG_HEX(pCurr->tInfo.ulFileOffset);
+ 				DBG_HEX(pCurr->tInfo.ulCharPos);
+ 				DBG_DEC(pCurr->tInfo.ulLength);
+-				pCurr->tInfo.ulLength /= BIG_BLOCK_SIZE;
++				pCurr->tInfo.ulLength /= tGetWordDocBlockSize();
+ 				pCurr->tInfo.ulLength++;
+-				pCurr->tInfo.ulLength *= BIG_BLOCK_SIZE;
++				pCurr->tInfo.ulLength *= tGetWordDocBlockSize();
+ 				DBG_DEC(pCurr->tInfo.ulLength);
+ 			}
+ 		}
+diff -ruN orig/antiword-0.37/depot.c patched/depot.c
+--- a/depot.c	2002-08-23 09:59:58.000000000 +0000
++++ b/depot.c	2027-01-01 15:11:58.412708164 +0000
+@@ -13,6 +13,11 @@
+ static ULONG	*aulSmallBlockList = NULL;
+ static size_t	tSmallBlockListLen = 0;
+
++/* The depot and block size of the WordDocument stream (set by vSetWordDocDepot) */
++static const ULONG	*aulWordDocDepot = NULL;
++static size_t	tWordDocDepotLen = 0;
++static size_t	tWordDocBlockSize = BIG_BLOCK_SIZE;
++
+
+ /*
+  * vDestroySmallBlockList - destroy the small block list
+@@ -24,6 +29,9 @@
+
+ 	aulSmallBlockList = xfree(aulSmallBlockList);
+ 	tSmallBlockListLen = 0;
++	aulWordDocDepot = NULL;
++	tWordDocDepotLen = 0;
++	tWordDocBlockSize = BIG_BLOCK_SIZE;
+ } /* end of vDestroySmalBlockList */
+
+ /*
+@@ -112,3 +120,41 @@
+ 		return 0;
+ 	}
+ } /* end of ulDepotOffset */
++
++/*
++ * vSetWordDocDepot - set the depot the WordDocument stream is read from.
++ * The Big Block Depot, or the Small Block Depot when the stream is under MIN_SIZE_FOR_BBD_USE bytes.
++ */
++void
++vSetWordDocDepot(const ULONG *aulDepot, size_t tDepotLen, size_t tBlockSize)
++{
++	fail(aulDepot == NULL);
++	fail(tBlockSize != BIG_BLOCK_SIZE && tBlockSize != SMALL_BLOCK_SIZE);
++
++	DBG_MSG("vSetWordDocDepot");
++
++	aulWordDocDepot = aulDepot;
++	tWordDocDepotLen = tDepotLen;
++	tWordDocBlockSize = tBlockSize;
++} /* end of vSetWordDocDepot */
++
++/* aulGetWordDocDepot - the depot of the WordDocument stream */
++const ULONG *
++aulGetWordDocDepot(void)
++{
++	return aulWordDocDepot;
++} /* end of aulGetWordDocDepot */
++
++/* tGetWordDocDepotLen - the length of the depot of the WordDocument stream */
++size_t
++tGetWordDocDepotLen(void)
++{
++	return tWordDocDepotLen;
++} /* end of tGetWordDocDepotLen */
++
++/* tGetWordDocBlockSize - the block size of the WordDocument stream: BIG_BLOCK_SIZE or SMALL_BLOCK_SIZE */
++size_t
++tGetWordDocBlockSize(void)
++{
++	return tWordDocBlockSize;
++} /* end of tGetWordDocBlockSize */
+diff -ruN orig/antiword-0.37/finddata.c patched/finddata.c
+--- a/finddata.c	2002-08-23 10:06:56.000000000 +0000
++++ b/finddata.c	2027-01-01 15:11:58.413096346 +0000
+@@ -18,7 +18,8 @@
+  */
+ BOOL
+ bAddDataBlocks(ULONG ulDataPosFirst, ULONG ulTotalLength,
+-	ULONG ulStartBlock, const ULONG *aulBBD, size_t tBBDLen)
++	ULONG ulStartBlock, const ULONG *aulBBD, size_t tBBDLen,
++	size_t tBlockSize)
+ {
+ 	data_block_type	tDataBlock;
+ 	ULONG	ulDataPos, ulOffset, ulIndex;
+@@ -44,16 +45,16 @@
+ 			DBG_DEC(tBBDLen);
+ 			return FALSE;
+ 		}
+-		if (ulOffset >= BIG_BLOCK_SIZE) {
+-			ulOffset -= BIG_BLOCK_SIZE;
++		if (ulOffset >= tBlockSize) {
++			ulOffset -= tBlockSize;
+ 			continue;
+ 		}
+ 		tDataBlock.ulFileOffset =
+-			(ulIndex + 1) * BIG_BLOCK_SIZE + ulOffset;
++			ulDepotOffset(ulIndex, tBlockSize) + ulOffset;
+ 		tDataBlock.ulDataPos = ulDataPos;
+-		tDataBlock.ulLength = min(BIG_BLOCK_SIZE - ulOffset,
++		tDataBlock.ulLength = min(tBlockSize - ulOffset,
+ 						(ULONG)lToGo);
+-		fail(tDataBlock.ulLength > BIG_BLOCK_SIZE);
++		fail(tDataBlock.ulLength > tBlockSize);
+ 		ulOffset = 0;
+ 		if (!bAdd2DataBlockList(&tDataBlock)) {
+ 			DBG_HEX(tDataBlock.ulFileOffset);
+@@ -142,7 +143,7 @@
+ 						aucBuffer);
+ 			if (!bAddDataBlocks(ulOffset, ulTotLength,
+ 					ulStartBlock,
+-					aulBBD, tBBDLen)) {
++					aulBBD, tBBDLen, BIG_BLOCK_SIZE)) {
+ 				aucBuffer = xfree(aucBuffer);
+ 				return FALSE;
+ 			}
+diff -ruN orig/antiword-0.37/findtext.c patched/findtext.c
+--- a/findtext.c	2004-07-30 19:44:25.000000000 +0000
++++ b/findtext.c	2027-01-01 15:12:31.705218255 +0000
+@@ -19,7 +19,8 @@
+ BOOL
+ bAddTextBlocks(ULONG ulCharPosFirst, ULONG ulTotalLength,
+ 	BOOL bUsesUnicode, USHORT usPropMod,
+-	ULONG ulStartBlock, const ULONG *aulBBD, size_t tBBDLen)
++	ULONG ulStartBlock, const ULONG *aulBBD, size_t tBBDLen,
++	size_t tBlockSize)
+ {
+ 	text_block_type	tTextBlock;
+ 	ULONG	ulCharPos, ulOffset, ulIndex;
+@@ -52,14 +53,14 @@
+ 			DBG_DEC(tBBDLen);
+ 			werr(1, "The Big Block Depot is damaged");
+ 		}
+-		if (ulOffset >= BIG_BLOCK_SIZE) {
+-			ulOffset -= BIG_BLOCK_SIZE;
++		if (ulOffset >= tBlockSize) {
++			ulOffset -= tBlockSize;
+ 			continue;
+ 		}
+ 		tTextBlock.ulFileOffset =
+-			(ulIndex + 1) * BIG_BLOCK_SIZE + ulOffset;
++			ulDepotOffset(ulIndex, tBlockSize) + ulOffset;
+ 		tTextBlock.ulCharPos = ulCharPos;
+-		tTextBlock.ulLength = min(BIG_BLOCK_SIZE - ulOffset,
++		tTextBlock.ulLength = min(tBlockSize - ulOffset,
+ 						(ULONG)lToGo);
+ 		tTextBlock.bUsesUnicode = bUsesUnicode;
+ 		tTextBlock.usPropMod = usPropMod;
+@@ -157,7 +158,7 @@
+ 			if (!bAddTextBlocks(ulTextOffset, ulTotLength,
+ 					bUsesUnicode, usPropMod,
+ 					ulStartBlock,
+-					aulBBD, tBBDLen)) {
++					aulBBD, tBBDLen, BIG_BLOCK_SIZE)) {
+ 				aucBuffer = xfree(aucBuffer);
+ 				return FALSE;
+ 			}
+@@ -277,7 +278,8 @@
+ 			if (!bAddTextBlocks(ulTextOffset, ulTotLength,
+ 					bUsesUnicode, usPropMod,
+ 					pPPS->tWordDocument.ulSB,
+-					aulBBD, tBBDLen)) {
++					aulGetWordDocDepot(), tGetWordDocDepotLen(),
++					tGetWordDocBlockSize())) {
+ 				aucBuffer = xfree(aucBuffer);
+ 				return FALSE;
+ 			}
+diff -ruN orig/antiword-0.37/prop8.c patched/prop8.c
+--- a/prop8.c	2005-09-12 14:22:32.000000000 +0000
++++ b/prop8.c	2027-01-01 15:11:58.413303556 +0000
+@@ -281,7 +281,8 @@
+ 		}
+ 		/* Get the number of bytes to read */
+ 		if (!bReadBuffer(pFile, pPPS->tWordDocument.ulSB,
+-				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
++				aulGetWordDocDepot(), tGetWordDocDepotLen(),
++				tGetWordDocBlockSize(),
+ 				aucTmp, aulSectPage[tIndex], 2)) {
+ 			continue;
+ 		}
+@@ -290,7 +291,8 @@
+ 		/* Read the bytes */
+ 		aucFpage = xmalloc(tBytes);
+ 		if (!bReadBuffer(pFile, pPPS->tWordDocument.ulSB,
+-				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
++				aulGetWordDocDepot(), tGetWordDocDepotLen(),
++				tGetWordDocBlockSize(),
+ 				aucFpage, aulSectPage[tIndex], tBytes)) {
+ 			aucFpage = xfree(aucFpage);
+ 			continue;
+@@ -987,7 +989,8 @@
+ 	for (iIndex = 0; iIndex < (int)tLen; iIndex++) {
+ 		fail(aulParfPage[iIndex] > ULONG_MAX / BIG_BLOCK_SIZE);
+ 		if (!bReadBuffer(pFile, pPPS->tWordDocument.ulSB,
+-				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
++				aulGetWordDocDepot(), tGetWordDocDepotLen(),
++				tGetWordDocBlockSize(),
+ 				aucFpage,
+ 				aulParfPage[iIndex] * BIG_BLOCK_SIZE,
+ 				BIG_BLOCK_SIZE)) {
+@@ -1451,7 +1454,8 @@
+ 	for (iIndex = 0; iIndex < (int)tLen; iIndex++) {
+ 		fail(aulCharPage[iIndex] > ULONG_MAX / BIG_BLOCK_SIZE);
+ 		if (!bReadBuffer(pFile, pPPS->tWordDocument.ulSB,
+-				aulBBD, tBBDLen, BIG_BLOCK_SIZE,
++				aulGetWordDocDepot(), tGetWordDocDepotLen(),
++				tGetWordDocBlockSize(),
+ 				aucFpage,
+ 				aulCharPage[iIndex] * BIG_BLOCK_SIZE,
+ 				BIG_BLOCK_SIZE)) {
+diff -ruN orig/antiword-0.37/wordole.c patched/wordole.c
+--- a/wordole.c	2005-08-26 19:49:57.000000000 +0000
++++ b/wordole.c	2027-01-01 15:11:58.412868844 +0000
+@@ -496,7 +496,7 @@
+ 				bFarEastWord,
+ 				IGNORE_PROPMOD,
+ 				pPPS->tWordDocument.ulSB,
+-				aulBBD, tBBDLen);
++				aulBBD, tBBDLen, BIG_BLOCK_SIZE);
+ 		}
+ 		break;
+ 	case 8:
+@@ -589,7 +589,7 @@
+ 		  	bSuccess = bAddDataBlocks(ulBeginOfText,
+ 					(ULONG)LONG_MAX,
+ 					pPPS->tWordDocument.ulSB,
+-					aulBBD, tBBDLen);
++					aulBBD, tBBDLen, BIG_BLOCK_SIZE);
+ 		}
+ 		break;
+ 	case 8:
+@@ -598,7 +598,7 @@
+ 		 * is always in "normal saved" format
+ 		 */
+ 		bSuccess = bAddDataBlocks(0, (ULONG)LONG_MAX,
+-				pPPS->tData.ulSB, aulBBD, tBBDLen);
++				pPPS->tData.ulSB, aulBBD, tBBDLen, BIG_BLOCK_SIZE);
+ 		break;
+ 	default:
+ 		werr(0, "This version of Word is not supported");
+@@ -743,16 +743,26 @@
+ 		return -1;
+ 	}
+
++	/*
++	 * A stream under MIN_SIZE_FOR_BBD_USE bytes is in the Small Block Depot (MS-CFB 2.6.1).
++	 * The readers of the WordDocument stream take their depot from vSetWordDocDepot.
++	 */
+ 	if (PPS_info.tWordDocument.ulSize < MIN_SIZE_FOR_BBD_USE) {
+ 		DBG_DEC(PPS_info.tWordDocument.ulSize);
+-		FREE_ALL();
+-		werr(0, "I'm afraid the text stream of this file "
+-			"is too small to handle.");
+-		return -1;
++		if (aulSBD == NULL || tSBDLen == 0) {
++			FREE_ALL();
++			werr(0, "I'm afraid the text stream of this file "
++				"is too small to handle.");
++			return -1;
++		}
++		vSetWordDocDepot(aulSBD, tSBDLen, SMALL_BLOCK_SIZE);
++	} else {
++		vSetWordDocDepot(aulBBD, tBBDLen, BIG_BLOCK_SIZE);
+ 	}
+ 	/* Read the headerblock */
+ 	if (!bReadBuffer(pFile, PPS_info.tWordDocument.ulSB,
+-			aulBBD, tBBDLen, BIG_BLOCK_SIZE,
++			aulGetWordDocDepot(), tGetWordDocDepotLen(),
++			tGetWordDocBlockSize(),
+ 			aucHeader, 0, HEADER_SIZE)) {
+ 		FREE_ALL();
+ 		return -1;
+@@ -771,6 +781,13 @@
+ 		werr(0, "This file is from a version of Word before Word 6.");
+ 		return -1;
+ 	}
++	if (tGetWordDocBlockSize() == SMALL_BLOCK_SIZE && iWordVersion < 8) {
++		/* The Word 6 and 7 readers still read the stream with the Big Block Depot */
++		FREE_ALL();
++		werr(0, "I'm afraid the text stream of this file "
++			"is too small to handle.");
++		return -1;
++	}
+
+ 	/* Get the status flags from the header */
+ 	usDocStatus = usGetWord(0x0a, aucHeader);
