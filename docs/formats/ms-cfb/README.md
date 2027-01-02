@@ -28,6 +28,7 @@ Source: [MS-CFB: Compound File Binary File Format](https://learn.microsoft.com/e
 - Sector shift (2 bytes): `0x0009` for version 3, `0x000C` for version 4.
 - Mini sector shift (2 bytes): `0x0006`, so the mini sector is 64 bytes.
 - Mini stream cutoff (4 bytes): `0x00001000` (4096 bytes). Streams smaller than this are kept in the mini stream.
+  A reader must read such a stream from the mini stream, with 64-byte blocks, not from the big blocks. antiword 0.37 refused a small `WordDocument` stream for this reason; see `docs/conversion/antiword-small-stream.md`.
 
 ## Directory entry (2.6.1, page 23)
 
@@ -48,5 +49,5 @@ Names in `.doc` files can start with control characters such as U+0005 (`Summary
 
 ## Open items
 
-- Check the mini FAT and DIFAT rules (2.4, 2.5) against a file with a stream under 4096 bytes. `hello.doc` and the corpus files have such streams.
+- Check the mini FAT and DIFAT rules (2.4, 2.5) against a file with a stream under 4096 bytes. `hello.doc` and the corpus files have such streams. Partly done: a `WordDocument` stream of 3102 bytes is read through the mini FAT by the patched antiword (`docs/conversion/antiword-small-stream.md`). The DIFAT rules are not checked.
 - Decide whether the dump reports the sector chains (FAT and mini FAT) as well as the entries. It does not today.
